@@ -5,6 +5,8 @@ const toc = document.getElementById("cl-toc");
 const stats = document.getElementById("cl-stats");
 const search = document.getElementById("cl-search");
 let releases = [];
+// The app's colours: vermilion, amber and their neighbours, one per group of a release
+const GROUP_HUES = [12, 40, 352, 26, 50];
 
 const fill = (text, values) => text.replace(/\{(\w+)\}/g, (_, k) => values[k] ?? "");
 const plural = (n) => fill(t(n === 1 ? "cl.changes.one" : "cl.changes.other"), { n });
@@ -64,7 +66,7 @@ function render() {
   list.innerHTML = releases.map((r, i) => {
     const prev = releases[i + 1];
     const groups = r.groups.map((g, gi) => `
-      <section class="cl-group" style="--hue:${(250 + gi * 55) % 360}">
+      <section class="cl-group" style="--hue:${GROUP_HUES[gi % GROUP_HUES.length]}">
         <h3><span class="cl-group__dot"></span>${inline(g.title ?? t("cl.other"))}<span class="cl-group__count">${g.items.length}</span></h3>
         <ul>${g.items.map((item) => `<li data-text="${escape(fold(item))}">${inline(item)}</li>`).join("")}</ul>
       </section>`).join("");

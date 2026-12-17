@@ -1,6 +1,6 @@
 document.documentElement.classList.add("js");
 
-const REPO = "djantche/kotatsu-desktop";
+const REPO = "djantche/bunyomi";
 
 const COVERS = [
   "dandadan-1", "a-town-where-you-live", "dandadan-2", "my-home-hero", "dandadan-3",
@@ -14,32 +14,36 @@ const FR = {
   "nav.tour": "Visite",
   "nav.translate": "Traduction",
   "nav.download": "Télécharger",
+  "nav.novels": "Light novels",
+  "nav.menu": "Menu",
   "support.short": "Soutenir",
   "support.cta": "M'offrir un café",
   "hero.new": "Nouveau",
-  "hero.pill": "La traduction des pages est arrivée",
-  "hero.title1": "Ta bibliothèque manga,",
+  "hero.pill": "Les light novels, l'EPUB et le PDF sont là",
+  "hero.title1": "Manga et light novels,",
   "hero.title2": "sur grand écran.",
-  "hero.lead": "Kotatsu Desktop est un lecteur de manga gratuit pour Windows, Linux et macOS. Lis depuis plus de 900 sources ou tes propres fichiers, hors ligne, traduit, à ton rythme.",
+  "hero.lead": "Bunyomi est un lecteur gratuit de manga et de light novels pour Windows, Linux et macOS. Lis depuis plus de 900 sources de manga, des centaines de sites de romans ou tes propres fichiers, hors ligne, traduit, à ton rythme.",
   "hero.download": "Télécharger gratuitement",
   "hero.oss": "Open source, GPL-3.0",
-  "alt.library": "La bibliothèque de Kotatsu Desktop, avec les manga stockés sur l'ordinateur",
+  "alt.library": "La bibliothèque de Bunyomi, avec les manga stockés sur l'ordinateur",
   "alt.manga": "La page d'un manga, avec ses chapitres",
   "alt.reader": "Le lecteur en double page",
-  "stats.sources": "sources en ligne",
-  "stats.local": "et dossiers d'images",
-  "stats.langs": "langues de traduction",
+  "alt.novelReader": "Le lecteur de romans, avec le thème sépia",
+  "alt.novelReaderDark": "Le lecteur de romans, avec le thème sombre",
+  "alt.novels": "La bibliothèque des romans, là où la lecture reprend",
+  "stats.sources": "sources de manga",
+  "stats.novels": "sources de light novels",
+  "stats.local": "et aussi CBZ, CBR et dossiers d'images",
   "stats.free": "ni pub, ni compte",
   "features.eyebrow": "Fonctionnalités",
   "features.title": "Tout pour lire, rien qui gêne.",
   "features.lead": "Pensé pour l'ordinateur : de grandes couvertures, des raccourcis clavier et un lecteur qui s'efface.",
-  "f.sources.title": "900+ sources",
+  "f.sources.title": "900+ sources de manga",
   "f.sources.text": "Manga, manhwa et webtoons depuis des centaines de sites en plusieurs langues, grâce aux parsers de Kotatsu. Cherche, explore et reçois des suggestions.",
   "f.local.title": "Tes propres fichiers",
-  "f.local.text": "CBZ, CBR, ZIP et dossiers d'images, rangés dans l'ordre de lecture : les volumes d'abord, puis les chapitres qui suivent.",
+  "f.local.text": "CBZ, CBR, ZIP et dossiers d'images dans l'ordre de lecture, et tes livres EPUB et PDF, lus comme des romans.",
   "f.offline.title": "Lecture hors ligne",
-  "f.offline.text": "Télécharge des chapitres, suis leur vitesse et le temps restant, et lis partout sans connexion.",
-  "badge.new": "Nouveau en 0.3",
+  "f.offline.text": "Télécharge des chapitres de manga et de romans, suis leur vitesse et le temps restant, et lis partout sans connexion.",
   "f.translate.title": "Traduction des pages",
   "f.translate.text": "Pas de traduction dans ta langue ? Traduis les pages elles-mêmes, bulles repeintes et texte ajusté à l'intérieur, avec Gemini (offre gratuite), Claude, OpenAI ou un service compatible.",
   "keys.translate": "traduire",
@@ -51,12 +55,29 @@ const FR = {
   "mode.rtl": "Droite à gauche",
   "f.library.title": "Une vraie bibliothèque",
   "f.library.text": "Favoris, historique, marque-pages, statistiques et notifications à la sortie de nouveaux chapitres.",
-  "f.tracking.title": "AniList et MyAnimeList",
-  "f.tracking.text": "Ta progression synchronisée avec tes comptes de suivi, et les informations des manga complétées depuis AniList.",
+  "f.tracking.title": "AniList, MyAnimeList et MangaBaka",
+  "f.tracking.text": "Ta progression sur les manga et les romans synchronisée avec tes comptes de suivi, et leurs informations complétées depuis AniList.",
   "f.android.title": "Depuis Android",
   "f.android.text": "Importe ta sauvegarde Kotatsu et retrouve tes favoris et ton historique là où tu les as laissés.",
   "f.sequel.title": "Trouve la suite",
   "f.sequel.text": "Quelques volumes importés ? Trouve la suite sur une source et télécharge ce qui suit tes fichiers.",
+  "ln.eyebrow": "Light novels",
+  "ln.title": "Les romans ont leur propre espace.",
+  "ln.lead": "Un interrupteur et l'app passe aux romans : leur bibliothèque, leurs sources et un lecteur fait pour les longs textes, réglé comme tu l'aimes.",
+  "ln.themes": "Quatre thèmes de lecture",
+  "ln.comfort": "Police, taille, interligne et largeur",
+  "ln.sources.title": "Des centaines de sites de romans",
+  "ln.sources.text": "Plus de 390 sources en 17 langues grâce aux plugins LNReader, installés et tenus à jour depuis l'app.",
+  "ln.books.title": "Tes livres EPUB et PDF",
+  "ln.books.text": "Les chapitres viennent de la table des matières ou des titres des pages, avec la couverture, les illustrations et les notes. Les livres verrouillés par DRM sont refusés avec un message clair.",
+  "ln.offline.title": "Hors ligne, images comprises",
+  "ln.offline.text": "Télécharge des chapitres avec leurs illustrations et lis-les partout, sans connexion.",
+  "ln.notes.title": "Les notes sur place",
+  "ln.notes.text": "Les notes du traducteur et de l'auteur s'ouvrent par-dessus le texte : plus besoin d'aller en fin de chapitre et de revenir.",
+  "ln.dictionary.title": "Un dictionnaire sous le curseur",
+  "ln.dictionary.text": "Sélectionne un mot pour lire ses définitions, et son sens dans la phrase avec un service de traduction.",
+  "ln.translate.title": "Des chapitres dans ta langue",
+  "ln.translate.text": "Traduis un chapitre entier, avec un glossaire qui garde les mêmes noms d'un chapitre à l'autre.",
   "tour.eyebrow": "Petite visite",
   "tour.title": "Pensé pour le temps passé à lire.",
   "tour.1.title": "Chaque série d'un coup d'œil",
@@ -92,14 +113,14 @@ const FR = {
   "phone.1": "Crée une sauvegarde dans Kotatsu sur Android.",
   "phone.2": "Copie le fichier .bk.zip sur ton ordinateur.",
   "phone.3": "Importe-le depuis la section sauvegarde des paramètres.",
-  "sup.title": "Kotatsu Desktop est gratuit, et fait sur mon temps libre.",
+  "sup.title": "Bunyomi est gratuit, et fait sur mon temps libre.",
   "sup.text": "Ni pub, ni compte, ni pistage. Si c'est devenu ta façon préférée de lire, un café aide à faire venir les prochaines fonctionnalités.",
   "sup.star": "Une étoile sur GitHub",
   "foot.credit": "La version ordinateur de <a href=\"https://github.com/Kotatsu-Redo/Kotatsu-Redo\">Kotatsu-Redo</a>, avec tous mes remerciements à son équipe. Sources fournies par <a href=\"https://github.com/Kotatsu-Redo/kotatsu-parsers-redo\">kotatsu-parsers-redo</a>.",
   "foot.releases": "Versions",
   "foot.changelog": "Journal des modifications",
   "foot.issues": "Signaler un bug",
-  "foot.legal": "Kotatsu Desktop n'héberge ni ne distribue aucun contenu : il affiche ce que publient des sites tiers. Soutiens les auteurs et les éditeurs en achetant leurs œuvres. Ce projet est indépendant et n'est affilié ni à l'équipe de Kotatsu-Redo ni aux sites accessibles depuis l'application. Les couvertures affichées appartiennent à leurs auteurs et éditeurs. Sous licence GNU GPL v3.",
+  "foot.legal": "Bunyomi n'héberge ni ne distribue aucun contenu : il affiche ce que publient des sites tiers. Soutiens les auteurs et les éditeurs en achetant leurs œuvres. Ce projet est indépendant et n'est affilié ni à l'équipe de Kotatsu-Redo ni aux sites accessibles depuis l'application. Les couvertures affichées appartiennent à leurs auteurs et éditeurs. Sous licence GNU GPL v3.",
   "dl.for.windows": "Télécharger pour Windows",
   "dl.for.linux": "Télécharger pour Linux",
   "dl.for.macos": "Télécharger pour macOS",
@@ -152,6 +173,8 @@ document.querySelectorAll("[data-i18n]").forEach((el) => english.set(el, el.text
 document.querySelectorAll("[data-i18n-html]").forEach((el) => english.set(el, el.innerHTML));
 document.querySelectorAll("[data-i18n-alt]").forEach((el) => english.set(el, el.alt));
 document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => english.set(el, el.placeholder));
+const englishLabels = new Map();
+document.querySelectorAll("[data-i18n-label]").forEach((el) => englishLabels.set(el, el.getAttribute("aria-label")));
 
 let lang = localStorage.getItem("lang") || (navigator.language || "en").slice(0, 2);
 if (lang !== "fr") lang = "en";
@@ -178,6 +201,10 @@ function applyLanguage() {
   document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
     const v = fr && FR[el.dataset.i18nPlaceholder];
     el.placeholder = v || english.get(el);
+  });
+  document.querySelectorAll("[data-i18n-label]").forEach((el) => {
+    const v = fr && FR[el.dataset.i18nLabel];
+    el.setAttribute("aria-label", v || englishLabels.get(el));
   });
   document.getElementById("lang").textContent = fr ? "EN" : "FR";
   updateHeroDownload();
@@ -277,6 +304,22 @@ const nav = document.getElementById("nav");
 const onScroll = () => nav.classList.toggle("is-scrolled", window.scrollY > 20);
 onScroll();
 window.addEventListener("scroll", onScroll, { passive: true });
+
+/* Menu on small screens: the section links drop down under the bar */
+const menu = document.getElementById("menu");
+function setMenu(open) {
+  nav.classList.toggle("is-open", open);
+  menu?.setAttribute("aria-expanded", String(open));
+}
+menu?.addEventListener("click", () => setMenu(!nav.classList.contains("is-open")));
+document.querySelectorAll(".nav__links a").forEach((link) => link.addEventListener("click", () => setMenu(false)));
+document.addEventListener("click", (event) => { if (!nav.contains(event.target)) setMenu(false); });
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !nav.classList.contains("is-open")) return;
+  setMenu(false);
+  menu.focus();
+});
+window.matchMedia("(min-width: 1101px)").addEventListener("change", (event) => { if (event.matches) setMenu(false); });
 
 /* Reveal on scroll */
 const revealer = new IntersectionObserver((entries) => {

@@ -3,24 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Kotatsu Desktop · A free manga reader for Windows, Linux and macOS</title>
-  <meta name="description" content="Read manga, manhwa and webtoons from 900+ sources or your own CBZ, CBR and ZIP files. Translate pages, download chapters and track your reading. Free and open source.">
+  <title>Bunyomi · A free reader for manga and light novels on Windows, Linux and macOS</title>
+  <meta name="description" content="Read manga, manhwa, webtoons and light novels from 900+ manga sources, hundreds of novel sites or your own CBZ, EPUB and PDF files. Translate pages and chapters, download them and track your reading. Free and open source.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#f6f5fb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0a12" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#fbf6f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#120d0b" media="(prefers-color-scheme: dark)">
   <script>
     // Applies the theme picked on a previous visit before the first paint; otherwise the system theme applies
     try { const t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch {}
   </script>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="assets/icon.png">
-  <link rel="canonical" href="https://kotatsu-desktop.pages.dev/">
+  <link rel="canonical" href="https://bunyomi.pages.dev/">
 
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Kotatsu Desktop">
-  <meta property="og:description" content="A free manga reader for Windows, Linux and macOS: 900+ sources, local files, page translation and a reader made for keyboard and mouse.">
-  <meta property="og:url" content="https://kotatsu-desktop.pages.dev/">
-  <meta property="og:image" content="https://kotatsu-desktop.pages.dev/assets/og.jpg">
+  <meta property="og:title" content="Bunyomi">
+  <meta property="og:description" content="A free reader for manga and light novels on Windows, Linux and macOS: 900+ sources, local files, page translation and a reader made for keyboard and mouse.">
+  <meta property="og:url" content="https://bunyomi.pages.dev/">
+  <meta property="og:image" content="https://bunyomi.pages.dev/assets/og.jpg">
   <meta name="twitter:card" content="summary_large_image">
 
   <link rel="preload" href="assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -32,16 +32,18 @@
 
   <header class="nav" id="nav">
     <div class="nav__inner">
-      <a class="brand" href="#top" aria-label="Kotatsu Desktop">
+      <a class="brand" href="#top" aria-label="Bunyomi">
         <img src="assets/icon.svg" alt="" width="34" height="34">
-        <span>Kotatsu <em>Desktop</em></span>
+        <span>Bunyomi</span>
       </a>
-      <nav class="nav__links" aria-label="Sections">
+      <nav class="nav__links" id="nav-links" aria-label="Sections">
         <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#novels" data-i18n="nav.novels">Light novels</a>
         <a href="#tour" data-i18n="nav.tour">Tour</a>
         <a href="#translate" data-i18n="nav.translate">Translation</a>
         <a href="#download" data-i18n="nav.download">Download</a>
         <a href="changelog.html" data-i18n="nav.changelog">Changelog</a>
+        <a class="nav__more" href="https://github.com/djantche/bunyomi">GitHub</a>
       </nav>
       <div class="nav__actions">
         <button class="theme" type="button" id="theme" aria-label="Switch theme">
@@ -49,12 +51,16 @@
           <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
         </button>
         <button class="lang" type="button" id="lang" aria-label="Changer de langue / Switch language">FR</button>
-        <a class="icon-btn" href="https://github.com/djantche/kotatsu-desktop" aria-label="GitHub">
+        <a class="icon-btn" href="https://github.com/djantche/bunyomi" aria-label="GitHub">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.36-3.88-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.56-.29-5.25-1.28-5.25-5.68 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.41-2.7 5.38-5.26 5.67.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
         </a>
         <a class="btn btn--coffee btn--sm" href="https://buymeacoffee.com/djantchengamo" target="_blank" rel="noopener">
-          <span aria-hidden="true">☕</span><span data-i18n="support.short">Support</span>
+          <span aria-hidden="true">☕</span><span class="btn__label" data-i18n="support.short">Support</span>
         </a>
+        <button class="menu" type="button" id="menu" aria-expanded="false" aria-controls="nav-links" aria-label="Menu" data-i18n-label="nav.menu">
+          <svg class="menu__open" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg class="menu__close" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
       </div>
     </div>
   </header>
@@ -70,17 +76,17 @@
       <div class="hero__veil" aria-hidden="true"></div>
 
       <div class="container hero__content">
-        <a class="pill reveal" href="#translate">
+        <a class="pill reveal" href="#novels">
           <span class="pill__tag" data-i18n="hero.new">New</span>
-          <span data-i18n="hero.pill">Page translation is here</span>
+          <span data-i18n="hero.pill">Light novels, EPUB and PDF are here</span>
           <span aria-hidden="true">→</span>
         </a>
         <h1 class="reveal">
-          <span data-i18n="hero.title1">Your manga library,</span><br>
+          <span data-i18n="hero.title1">Manga and light novels,</span><br>
           <span class="gradient-text" data-i18n="hero.title2">on the big screen.</span>
         </h1>
         <p class="hero__lead reveal" data-i18n="hero.lead">
-          Kotatsu Desktop is a free manga reader for Windows, Linux and macOS. Read from more than 900 sources or from your own files, offline, translated, at your pace.
+          Bunyomi is a free reader for manga and light novels on Windows, Linux and macOS. Read from more than 900 manga sources, hundreds of novel sites or your own files, offline, translated, at your pace.
         </p>
         <div class="hero__cta reveal">
           <a class="btn btn--primary btn--lg" href="#download" id="hero-download">
@@ -92,7 +98,7 @@
           </a>
         </div>
         <p class="hero__meta reveal">
-          <span class="version-tag" data-version>v0.3.0</span>
+          <span class="version-tag" data-version>v0.4.0</span>
           <span>·</span><span>Windows, Linux &amp; macOS</span>
           <span>·</span><span data-i18n="hero.oss">Open source, GPL-3.0</span>
         </p>
@@ -101,17 +107,17 @@
       <div class="container">
         <figure class="window hero__shot reveal">
           <div class="window__bar" aria-hidden="true"><i></i><i></i><i></i></div>
-          <img class="shot shot--light" loading="lazy" src="assets/screenshots/library-light.webp" width="1360" height="905" alt="The Kotatsu Desktop library, with manga stored on the computer" data-i18n-alt="alt.library">
-            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/library-dark.webp" width="1360" height="905" alt="The Kotatsu Desktop library, with manga stored on the computer" data-i18n-alt="alt.library">
+          <img class="shot shot--light" loading="lazy" src="assets/screenshots/library-light.webp" width="1600" height="1000" alt="The Bunyomi library, with manga stored on the computer" data-i18n-alt="alt.library">
+            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/library-dark.webp" width="1600" height="1000" alt="The Bunyomi library, with manga stored on the computer" data-i18n-alt="alt.library">
         </figure>
       </div>
     </section>
 
     <!-- Stats -->
     <section class="stats container" aria-label="Key figures">
-      <div class="stat reveal"><strong>900+</strong><span data-i18n="stats.sources">online sources</span></div>
-      <div class="stat reveal"><strong>CBZ · CBR · ZIP</strong><span data-i18n="stats.local">and image folders</span></div>
-      <div class="stat reveal"><strong>70+</strong><span data-i18n="stats.langs">translation languages</span></div>
+      <div class="stat reveal"><strong>900+</strong><span data-i18n="stats.sources">manga sources</span></div>
+      <div class="stat reveal"><strong>390+</strong><span data-i18n="stats.novels">light novel sources</span></div>
+      <div class="stat reveal"><strong>EPUB · PDF</strong><span data-i18n="stats.local">CBZ, CBR and image folders too</span></div>
       <div class="stat reveal"><strong>0 €</strong><span data-i18n="stats.free">no ads, no account</span></div>
     </section>
 
@@ -126,7 +132,7 @@
       <div class="bento">
         <article class="card card--wide card--glow reveal">
           <div class="card__icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg></div>
-          <h3 data-i18n="f.sources.title">900+ sources</h3>
+          <h3 data-i18n="f.sources.title">900+ manga sources</h3>
           <p data-i18n="f.sources.text">Manga, manhwa and webtoons from hundreds of sites in many languages, powered by the Kotatsu parsers. Search, browse and get suggestions.</p>
           <div class="card__covers" data-covers="mini" aria-hidden="true"></div>
         </article>
@@ -134,17 +140,16 @@
         <article class="card reveal">
           <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></svg></div>
           <h3 data-i18n="f.local.title">Your own files</h3>
-          <p data-i18n="f.local.text">CBZ, CBR, ZIP and image folders, sorted in reading order: volumes first, then the chapters that follow.</p>
+          <p data-i18n="f.local.text">CBZ, CBR, ZIP and image folders in reading order, and your EPUB and PDF books, read as novels.</p>
         </article>
 
         <article class="card reveal">
           <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></div>
           <h3 data-i18n="f.offline.title">Offline reading</h3>
-          <p data-i18n="f.offline.text">Download chapters, follow their speed and time left, and read anywhere without a connection.</p>
+          <p data-i18n="f.offline.text">Download manga and novel chapters, follow their speed and time left, and read anywhere without a connection.</p>
         </article>
 
         <article class="card card--tall card--accent reveal">
-          <span class="badge" data-i18n="badge.new">New in 0.3</span>
           <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M4 5h8M8 3v2m2.5 0c-.8 4-3.3 7.3-6.5 9m2-5c1.2 2.2 3 4 5 5M13 21l4-10 4 10m-6.8-3h5.6"/></svg></div>
           <h3 data-i18n="f.translate.title">Page translation</h3>
           <p data-i18n="f.translate.text">No translation in your language? Translate the pages themselves, bubbles repainted and text fitted inside, with Gemini (free tier), Claude, OpenAI or a compatible service.</p>
@@ -174,8 +179,8 @@
 
         <article class="card reveal">
           <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3M18 3v4h-4M6 21v-4h4"/></svg></div>
-          <h3 data-i18n="f.tracking.title">AniList &amp; MyAnimeList</h3>
-          <p data-i18n="f.tracking.text">Your progress synced to your tracking accounts, and manga information filled in from AniList.</p>
+          <h3 data-i18n="f.tracking.title">AniList, MyAnimeList &amp; MangaBaka</h3>
+          <p data-i18n="f.tracking.text">Your progress on manga and novels synced to your tracking accounts, and their information filled in from AniList.</p>
         </article>
 
         <article class="card reveal">
@@ -192,6 +197,73 @@
       </div>
     </section>
 
+    <!-- Light novels -->
+    <section class="section novels" id="novels">
+      <div class="container">
+        <header class="section__head reveal">
+          <p class="eyebrow" data-i18n="ln.eyebrow">Light novels</p>
+          <h2 data-i18n="ln.title">Novels get a space of their own.</h2>
+          <p data-i18n="ln.lead">One switch and the app turns to novels: their own library, their own sources and a reader made for long text, set the way you like it.</p>
+        </header>
+
+        <div class="novels__stage reveal">
+          <figure class="window novels__reader">
+            <div class="window__bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <img class="shot shot--light" loading="lazy" src="assets/screenshots/novel-reader-light.webp" width="1600" height="1000" alt="The novel reader, with the sepia theme" data-i18n-alt="alt.novelReader">
+            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/novel-reader-dark.webp" width="1600" height="1000" alt="The novel reader, with the dark theme" data-i18n-alt="alt.novelReaderDark">
+          </figure>
+          <figure class="window novels__library">
+            <div class="window__bar" aria-hidden="true"><i></i><i></i><i></i></div>
+            <img class="shot shot--light" loading="lazy" src="assets/screenshots/novels-light.webp" width="1600" height="1000" alt="The novel library, where reading resumes" data-i18n-alt="alt.novels">
+            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/novels-dark.webp" width="1600" height="1000" alt="The novel library, where reading resumes" data-i18n-alt="alt.novels">
+          </figure>
+          <div class="themes" aria-hidden="true">
+            <strong data-i18n="ln.themes">Four reading themes</strong>
+            <div class="themes__list">
+              <span style="--bg:#ffffff;--fg:#1a1a1a">Aa</span>
+              <span style="--bg:#f4ecd8;--fg:#5b4636">Aa</span>
+              <span style="--bg:#292832;--fg:#cccccc">Aa</span>
+              <span style="--bg:#000000;--fg:#b8b8b8">Aa</span>
+            </div>
+            <em data-i18n="ln.comfort">Font, size, spacing and width</em>
+          </div>
+        </div>
+
+        <div class="novels__grid">
+          <article class="card reveal">
+            <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M12 3 2 8l10 5 10-5Zm-10 9 10 5 10-5M2 16l10 5 10-5"/></svg></div>
+            <h3 data-i18n="ln.sources.title">Hundreds of novel sites</h3>
+            <p data-i18n="ln.sources.text">More than 390 sources in 17 languages through LNReader plugins, installed and kept up to date from the app.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v15H6a2 2 0 0 0-2 2ZM4 20a2 2 0 0 0 2 2h12v-4M8 7h6"/></svg></div>
+            <h3 data-i18n="ln.books.title">Your EPUB and PDF books</h3>
+            <p data-i18n="ln.books.text">Chapters from the table of contents or the titles of the pages, with the cover, illustrations and footnotes. Books locked by DRM are refused with a clear message.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg></div>
+            <h3 data-i18n="ln.offline.title">Offline, pictures included</h3>
+            <p data-i18n="ln.offline.text">Download chapters with their illustrations and read them anywhere, without a connection.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M5 4h14v11l-5 5H5ZM14 20v-5h5M8 9h8M8 13h4"/></svg></div>
+            <h3 data-i18n="ln.notes.title">Notes in place</h3>
+            <p data-i18n="ln.notes.text">Translator and author notes open over the text: no jumping to the end of the chapter and back.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16 16 5 5M8 11h6"/></svg></div>
+            <h3 data-i18n="ln.dictionary.title">A dictionary under your cursor</h3>
+            <p data-i18n="ln.dictionary.text">Select a word to read its definitions, and its meaning in the sentence with a translation service.</p>
+          </article>
+          <article class="card reveal">
+            <div class="card__icon"><svg viewBox="0 0 24 24"><path d="M4 5h8M8 3v2m2.5 0c-.8 4-3.3 7.3-6.5 9m2-5c1.2 2.2 3 4 5 5M13 21l4-10 4 10m-6.8-3h5.6"/></svg></div>
+            <h3 data-i18n="ln.translate.title">Chapters in your language</h3>
+            <p data-i18n="ln.translate.text">Translate a whole chapter, with a glossary that keeps names the same from one chapter to the next.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
     <!-- Tour -->
     <section class="section tour" id="tour">
       <div class="container">
@@ -203,8 +275,8 @@
         <div class="tour__row reveal">
           <figure class="window">
             <div class="window__bar" aria-hidden="true"><i></i><i></i><i></i></div>
-            <img class="shot shot--light" loading="lazy" src="assets/screenshots/manga-light.webp" width="1360" height="850" alt="A manga page, with its chapters" data-i18n-alt="alt.manga">
-            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/manga-dark.webp" width="1360" height="850" alt="A manga page, with its chapters" data-i18n-alt="alt.manga">
+            <img class="shot shot--light" loading="lazy" src="assets/screenshots/manga-light.webp" width="1600" height="1000" alt="A manga page, with its chapters" data-i18n-alt="alt.manga">
+            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/manga-dark.webp" width="1600" height="1000" alt="A manga page, with its chapters" data-i18n-alt="alt.manga">
           </figure>
           <div class="tour__text">
             <span class="step">01</span>
@@ -221,8 +293,8 @@
         <div class="tour__row tour__row--flip reveal">
           <figure class="window window--dark">
             <div class="window__bar" aria-hidden="true"><i></i><i></i><i></i></div>
-            <img class="shot shot--light" loading="lazy" src="assets/screenshots/reader-light.webp" width="1360" height="850" alt="The reader in double page mode" data-i18n-alt="alt.reader">
-            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/reader-dark.webp" width="1360" height="850" alt="The reader in double page mode" data-i18n-alt="alt.reader">
+            <img class="shot shot--light" loading="lazy" src="assets/screenshots/reader-light.webp" width="1600" height="1000" alt="The reader in double page mode" data-i18n-alt="alt.reader">
+            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/reader-dark.webp" width="1600" height="1000" alt="The reader in double page mode" data-i18n-alt="alt.reader">
           </figure>
           <div class="tour__text">
             <span class="step">02</span>
@@ -271,31 +343,31 @@
       <header class="section__head reveal">
         <p class="eyebrow" data-i18n="dl.eyebrow">Download</p>
         <h2 data-i18n="dl.title">Free. For Windows, Linux and macOS.</h2>
-        <p><span data-i18n="dl.lead">Latest version</span> <span class="version-tag" data-version>v0.3.0</span> · <a href="changelog.html" data-i18n="dl.changelog">What's new</a></p>
+        <p><span data-i18n="dl.lead">Latest version</span> <span class="version-tag" data-version>v0.4.0</span> · <a href="changelog.html" data-i18n="dl.changelog">What's new</a></p>
       </header>
 
       <div class="downloads">
-        <a class="dl reveal" data-asset="exe" href="https://github.com/djantche/kotatsu-desktop/releases/latest">
+        <a class="dl reveal" data-asset="exe" href="https://github.com/djantche/bunyomi/releases/latest">
           <svg class="dl__os" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5 10 4.5v7H3Zm8-1.2L21 3v8.5H11ZM3 12.5h7v7l-7-1Zm8 0h10V21l-10-1.4Z"/></svg>
           <div><strong>Windows</strong><span data-i18n="dl.win">Installer · Windows 10 and 11 (64-bit)</span></div>
           <span class="dl__arrow" aria-hidden="true">↓</span>
         </a>
-        <a class="dl reveal" data-asset="AppImage" href="https://github.com/djantche/kotatsu-desktop/releases/latest">
+        <a class="dl reveal" data-asset="AppImage" href="https://github.com/djantche/bunyomi/releases/latest">
           <svg class="dl__os" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c-2.2 0-3.4 1.9-3.4 4.3 0 1.6-.4 2.6-1.4 4-1.5 2-2.9 4.2-2.6 6.4.5 3.3 3.8 5.3 7.4 5.3s6.9-2 7.4-5.3c.3-2.2-1.1-4.4-2.6-6.4-1-1.4-1.4-2.4-1.4-4C15.4 3.9 14.2 2 12 2Z"/></svg>
           <div><strong>Linux · AppImage</strong><span data-i18n="dl.appimage">Runs on most distributions, no install</span></div>
           <span class="dl__arrow" aria-hidden="true">↓</span>
         </a>
-        <a class="dl reveal" data-asset="tar.gz" href="https://github.com/djantche/kotatsu-desktop/releases/latest">
+        <a class="dl reveal" data-asset="tar.gz" href="https://github.com/djantche/bunyomi/releases/latest">
           <svg class="dl__os" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5ZM3 8l9 5 9-5M12 13v8"/></svg>
           <div><strong>Linux · tar.gz</strong><span data-i18n="dl.tar">Archive for packagers</span></div>
           <span class="dl__arrow" aria-hidden="true">↓</span>
         </a>
-        <a class="dl reveal" data-asset="arm64.dmg" href="https://github.com/djantche/kotatsu-desktop/releases">
+        <a class="dl reveal" data-asset="arm64.dmg" href="https://github.com/djantche/bunyomi/releases">
           <svg class="dl__os dl__os--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H5ZM2 19h20"/></svg>
           <div><strong>macOS · Apple Silicon</strong><span data-i18n="dl.macarm">Beta · Macs with an M chip</span></div>
           <span class="dl__arrow" aria-hidden="true">↓</span>
         </a>
-        <a class="dl reveal" data-asset="x64.dmg" href="https://github.com/djantche/kotatsu-desktop/releases">
+        <a class="dl reveal" data-asset="x64.dmg" href="https://github.com/djantche/bunyomi/releases">
           <svg class="dl__os dl__os--line" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v10H5ZM2 19h20"/></svg>
           <div><strong>macOS · Intel</strong><span data-i18n="dl.macintel">Beta · Intel Macs</span></div>
           <span class="dl__arrow" aria-hidden="true">↓</span>
@@ -319,13 +391,13 @@
       <div class="support reveal">
         <div class="support__steam" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="support__cup" aria-hidden="true">☕</div>
-        <h2 data-i18n="sup.title">Kotatsu Desktop is free, and made on free time.</h2>
+        <h2 data-i18n="sup.title">Bunyomi is free, and made on free time.</h2>
         <p data-i18n="sup.text">No ads, no account, no tracking. If it has become your favourite way to read, a coffee helps keep new features coming.</p>
         <div class="support__cta">
           <a class="btn btn--coffee btn--lg" href="https://buymeacoffee.com/djantchengamo" target="_blank" rel="noopener">
             <span aria-hidden="true">☕</span><span data-i18n="support.cta">Buy me a coffee</span>
           </a>
-          <a class="btn btn--ghost btn--lg" href="https://github.com/djantche/kotatsu-desktop">
+          <a class="btn btn--ghost btn--lg" href="https://github.com/djantche/bunyomi">
             <span aria-hidden="true">★</span><span data-i18n="sup.star">Star on GitHub</span>
           </a>
         </div>
@@ -338,18 +410,18 @@
       <div class="footer__brand">
         <a class="brand" href="#top">
           <img src="assets/icon.svg" alt="" width="30" height="30">
-          <span>Kotatsu <em>Desktop</em></span>
+          <span>Bunyomi</span>
         </a>
         <p data-i18n-html="foot.credit">The desktop version of <a href="https://github.com/Kotatsu-Redo/Kotatsu-Redo">Kotatsu-Redo</a>, with many thanks to its team. Sources by <a href="https://github.com/Kotatsu-Redo/kotatsu-parsers-redo">kotatsu-parsers-redo</a>.</p>
       </div>
       <nav class="footer__links" aria-label="Links">
-        <a href="https://github.com/djantche/kotatsu-desktop">GitHub</a>
-        <a href="https://github.com/djantche/kotatsu-desktop/releases" data-i18n="foot.releases">Releases</a>
+        <a href="https://github.com/djantche/bunyomi">GitHub</a>
+        <a href="https://github.com/djantche/bunyomi/releases" data-i18n="foot.releases">Releases</a>
         <a href="changelog.html" data-i18n="foot.changelog">Changelog</a>
-        <a href="https://github.com/djantche/kotatsu-desktop/issues" data-i18n="foot.issues">Report a bug</a>
+        <a href="https://github.com/djantche/bunyomi/issues" data-i18n="foot.issues">Report a bug</a>
         <a href="https://buymeacoffee.com/djantchengamo" data-i18n="support.cta">Buy me a coffee</a>
       </nav>
-      <p class="footer__legal" data-i18n="foot.legal">Kotatsu Desktop does not host or distribute any content: it displays what third-party sites publish. Support authors and publishers by buying their work. This project is independent and not affiliated with the Kotatsu-Redo team or any of the sites reachable from the app. Covers shown belong to their authors and publishers. Licensed under GNU GPL v3.</p>
+      <p class="footer__legal" data-i18n="foot.legal">Bunyomi does not host or distribute any content: it displays what third-party sites publish. Support authors and publishers by buying their work. This project is independent and not affiliated with the Kotatsu-Redo team or any of the sites reachable from the app. Covers shown belong to their authors and publishers. Licensed under GNU GPL v3.</p>
     </div>
   </footer>
 
