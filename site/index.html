@@ -209,21 +209,23 @@
         <div class="novels__stage reveal">
           <figure class="window novels__reader">
             <div class="window__bar" aria-hidden="true"><i></i><i></i><i></i></div>
-            <img class="shot shot--light" loading="lazy" src="assets/screenshots/novel-reader-light.webp" width="1600" height="1000" alt="The novel reader, with the sepia theme" data-i18n-alt="alt.novelReader">
-            <img class="shot shot--dark" loading="lazy" src="assets/screenshots/novel-reader-dark.webp" width="1600" height="1000" alt="The novel reader, with the dark theme" data-i18n-alt="alt.novelReaderDark">
+            <img loading="lazy" data-reading="light" src="assets/screenshots/novel-reader-light.webp" width="1600" height="1000" alt="The novel reader, with the light theme" data-i18n-alt="alt.novelReader.light">
+            <img loading="lazy" data-reading="sepia" src="assets/screenshots/novel-reader-sepia.webp" width="1600" height="1000" alt="The novel reader, with the sepia theme" data-i18n-alt="alt.novelReader.sepia">
+            <img loading="lazy" data-reading="dark" src="assets/screenshots/novel-reader-dark.webp" width="1600" height="1000" alt="The novel reader, with the dark theme" data-i18n-alt="alt.novelReader.dark">
+            <img loading="lazy" data-reading="black" src="assets/screenshots/novel-reader-black.webp" width="1600" height="1000" alt="The novel reader, with the black theme" data-i18n-alt="alt.novelReader.black">
           </figure>
           <figure class="window novels__library">
             <div class="window__bar" aria-hidden="true"><i></i><i></i><i></i></div>
             <img class="shot shot--light" loading="lazy" src="assets/screenshots/novels-light.webp" width="1600" height="1000" alt="The novel library, where reading resumes" data-i18n-alt="alt.novels">
             <img class="shot shot--dark" loading="lazy" src="assets/screenshots/novels-dark.webp" width="1600" height="1000" alt="The novel library, where reading resumes" data-i18n-alt="alt.novels">
           </figure>
-          <div class="themes" aria-hidden="true">
-            <strong data-i18n="ln.themes">Four reading themes</strong>
-            <div class="themes__list">
-              <span style="--bg:#ffffff;--fg:#1a1a1a">Aa</span>
-              <span style="--bg:#f4ecd8;--fg:#5b4636">Aa</span>
-              <span style="--bg:#292832;--fg:#cccccc">Aa</span>
-              <span style="--bg:#000000;--fg:#b8b8b8">Aa</span>
+          <div class="themes">
+            <strong id="themes-title" data-i18n="ln.themes">Four reading themes</strong>
+            <div class="themes__list" role="group" aria-labelledby="themes-title">
+              <button type="button" data-reading-pick="light" aria-pressed="false" aria-label="Light" title="Light" data-i18n-label="ln.theme.light" style="--bg:#ffffff;--fg:#1a1a1a">Aa</button>
+              <button type="button" data-reading-pick="sepia" aria-pressed="false" aria-label="Sepia" title="Sepia" data-i18n-label="ln.theme.sepia" style="--bg:#f4ecd8;--fg:#5b4636">Aa</button>
+              <button type="button" data-reading-pick="dark" aria-pressed="false" aria-label="Dark" title="Dark" data-i18n-label="ln.theme.dark" style="--bg:#292832;--fg:#cccccc">Aa</button>
+              <button type="button" data-reading-pick="black" aria-pressed="false" aria-label="Black" title="Black" data-i18n-label="ln.theme.black" style="--bg:#000000;--fg:#b8b8b8">Aa</button>
             </div>
             <em data-i18n="ln.comfort">Font, size, spacing and width</em>
           </div>

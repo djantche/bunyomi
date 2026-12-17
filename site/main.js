@@ -28,8 +28,14 @@ const FR = {
   "alt.library": "La bibliothèque de Bunyomi, avec les manga stockés sur l'ordinateur",
   "alt.manga": "La page d'un manga, avec ses chapitres",
   "alt.reader": "Le lecteur en double page",
-  "alt.novelReader": "Le lecteur de romans, avec le thème sépia",
-  "alt.novelReaderDark": "Le lecteur de romans, avec le thème sombre",
+  "alt.novelReader.light": "Le lecteur de romans, avec le thème clair",
+  "alt.novelReader.sepia": "Le lecteur de romans, avec le thème sépia",
+  "alt.novelReader.dark": "Le lecteur de romans, avec le thème sombre",
+  "alt.novelReader.black": "Le lecteur de romans, avec le thème noir",
+  "ln.theme.light": "Clair",
+  "ln.theme.sepia": "Sépia",
+  "ln.theme.dark": "Sombre",
+  "ln.theme.black": "Noir",
   "alt.novels": "La bibliothèque des romans, là où la lecture reprend",
   "stats.sources": "sources de manga",
   "stats.novels": "sources de light novels",
@@ -205,6 +211,7 @@ function applyLanguage() {
   document.querySelectorAll("[data-i18n-label]").forEach((el) => {
     const v = fr && FR[el.dataset.i18nLabel];
     el.setAttribute("aria-label", v || englishLabels.get(el));
+    if (el.title) el.title = el.getAttribute("aria-label");
   });
   document.getElementById("lang").textContent = fr ? "EN" : "FR";
   updateHeroDownload();
@@ -231,6 +238,7 @@ function updateThemeButton() {
   themeButton.classList.toggle("is-dark", dark);
   themeButton.setAttribute("aria-label", t(dark ? "theme.light" : "theme.dark"));
   themeButton.title = themeButton.getAttribute("aria-label");
+  document.dispatchEvent(new Event("themechange"));
 }
 
 themeButton.addEventListener("click", () => {
@@ -247,6 +255,25 @@ themeButton.addEventListener("click", () => {
 });
 
 systemDark.addEventListener("change", updateThemeButton);
+
+/* Novel reader themes: the screenshot follows the swatch picked, or the page theme until one is */
+const stage = document.querySelector(".novels__stage");
+if (stage) {
+  const picks = stage.querySelectorAll("[data-reading-pick]");
+  let picked = null;
+  const show = (name) => {
+    stage.dataset.reading = name;
+    picks.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.readingPick === name)));
+  };
+  const follow = () => { if (!picked) show(currentTheme() === "dark" ? "dark" : "sepia"); };
+  picks.forEach((b) => b.addEventListener("click", () => show((picked = b.dataset.readingPick))));
+  // The other captures load as soon as the visitor reaches for a swatch
+  stage.querySelector(".themes").addEventListener("pointerenter", () => {
+    stage.querySelectorAll(".novels__reader img").forEach((img) => (img.loading = "eager"));
+  }, { once: true });
+  document.addEventListener("themechange", follow);
+  follow();
+}
 
 /* Covers */
 function coverImg(name) {

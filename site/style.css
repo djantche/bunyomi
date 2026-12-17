@@ -507,7 +507,10 @@ kbd {
 .themes strong { font-size: 15px; }
 .themes em { font-style: normal; color: var(--muted); font-size: 13.5px; }
 .themes__list { display: flex; gap: 8px; }
-.themes__list span {
+.themes__list button {
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.2s var(--ease), box-shadow 0.2s;
   display: grid;
   place-items: center;
   width: 46px;
@@ -520,7 +523,15 @@ kbd {
   font-size: 16px;
   border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
 }
-.themes__list span:nth-child(2) { outline: 2px solid var(--brand); outline-offset: 2px; }
+.themes__list button:hover { transform: translateY(-2px); box-shadow: 0 6px 16px -6px var(--shadow-color); }
+.themes__list button[aria-pressed="true"] { outline: 2px solid var(--brand); outline-offset: 2px; }
+/* La capture du lecteur suit le thème choisi ; sans script, la sépia */
+.novels__reader img[data-reading] { display: none; }
+.novels__stage:not([data-reading]) .novels__reader img[data-reading="sepia"],
+.novels__stage[data-reading="light"] .novels__reader img[data-reading="light"],
+.novels__stage[data-reading="sepia"] .novels__reader img[data-reading="sepia"],
+.novels__stage[data-reading="dark"] .novels__reader img[data-reading="dark"],
+.novels__stage[data-reading="black"] .novels__reader img[data-reading="black"] { display: block; }
 .novels__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 
 /* Translation spotlight */
