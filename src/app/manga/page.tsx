@@ -4,14 +4,13 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { chapterFacts, chapterName, countKinds, kindsLabel } from '../../../shared/chapters'
-import type { Details } from '../../../shared/types'
+import type { ChapterInfo, Details } from '../../../shared/types'
 import { Cover, FavouriteModal, MangaCollection } from '@/components/manga'
 import { Alternatives } from '@/components/alternatives'
 import { ChapterList } from '@/components/chapters'
 import { DownloadDialog } from '@/components/downloads'
 import { SequelCard } from '@/components/sequel'
 import { Icon } from '@/components/icons'
-import { IntroFrame, useImagesSettled, useIntro } from '@/components/loader'
 import { EditInfoDialog } from '@/components/metadata'
 import { useAction, useReader, useSettings } from '@/components/shell'
 import { TrackingDialog } from '@/components/tracking'
@@ -19,6 +18,9 @@ import { Button, Chip, Empty, ErrorView, IconButton, Menu, Spinner, Tabs } from 
 import { call, useQuery } from '@/lib/api'
 import { coverSrc, formatDate, formatDuration, label, plainText, sourceHref, thumbSrc } from '@/lib/format'
 import { t } from '../../../shared/i18n'
+import { kindOf } from '../../../shared/space'
+
+const NO_SOURCES: ReadonlySet<string> = new Set()
 
 export default function MangaPage() {
   const id = useSearchParams().get('id') ?? ''
@@ -90,8 +92,13 @@ function MangaView({ id }: { id: string }) {
   const [alternatives, setAlternatives] = useState(false)
   const details = query.data
   const manga = details?.manga ?? known.data
+  // Un roman est du texte : il n'a ni pages ni fichiers d'images à décrire, donc rien à demander au disque
+  const novel = !!manga && kindOf(manga, NO_SOURCES) === 'novel'
   // Pages des chapitres : celles du disque, puis celles des premières pages demandées en ligne
-  const info = useQuery(() => call('library.chapterInfo', id), [id, details?.downloaded.length ?? -1])
+  const info = useQuery(
+    () => (novel ? Promise.resolve({} as Record<string, ChapterInfo>) : call('library.chapterInfo', id)),
+    [id, novel, details?.downloaded.length ?? -1],
+  )
   const [previewPages, setPreviewPages] = useState<Record<string, number>>({})
   const branch = details ? pickBranch(details) : null
   const chapters = useMemo(
@@ -104,11 +111,6 @@ function MangaView({ id }: { id: string }) {
   )
 
   // La fiche s'affiche avec ce qui est en mémoire ; la source est interrogée ensuite, sans rien bloquer
-  // L'écran d'ouverture attend la fiche complète et ses images visibles, sans dépasser quelques secondes
-  const stage = useRef<HTMLDivElement>(null)
-  const loaded = !!manga && (!!details || !!query.error) && !info.loading
-  const intro = useIntro(useImagesSettled(stage, loaded))
-
   const refreshed = useRef<string | null>(null)
   const { setData } = query
   useEffect(() => {
@@ -118,7 +120,13 @@ function MangaView({ id }: { id: string }) {
   }, [details?.stale, id, setData])
 
   if (!manga && query.error) return <ErrorView error={query.error} onRetry={query.reload} />
-  if (!manga) return <IntroFrame phase={intro} stage={stage} />
+  if (!manga) {
+    return (
+      <div className="flex justify-center py-32">
+        <Spinner />
+      </div>
+    )
+  }
 
   const branches = [...new Set(details?.manga.chapters?.map((c) => c.branch ?? null) ?? [])]
   const history = details?.history
@@ -126,10 +134,12 @@ function MangaView({ id }: { id: string }) {
   const start = resume ?? chapters[0]
   const sourceTitle = sources.data?.find((s) => s.name === manga.source)?.title ?? (manga.source === 'LOCAL' ? t('On this PC') : manga.source)
   const remote = manga.source !== 'LOCAL'
+  // Un roman : ni pages à télécharger, ni autre source équivalente, ni recherche par étiquette pour l'instant
+  const local = !remote
 
   const backdrop = coverSrc(manga)
   return (
-    <IntroFrame phase={intro} manga={manga} stage={stage}>
+    <>
     <div className="relative">
       {/* Ambiance tirée de la couverture, estompée vers le bas */}
       {backdrop && (
@@ -155,10 +165,10 @@ function MangaView({ id }: { id: string }) {
                     { label: t('Open here (check, account)'), icon: 'compass' as const, onSelect: () => run(() => call('browser.open', manga.publicUrl)) },
                   ]
                 : []),
-              ...(remote ? [{ label: t('Search other sources'), icon: 'swap' as const, onSelect: () => setAlternatives(true) }] : []),
+              ...(remote && !novel ? [{ label: t('Search other sources'), icon: 'swap' as const, onSelect: () => setAlternatives(true) }] : []),
               { label: t('Edit info…'), icon: 'edit', onSelect: () => setEditing('edit') },
               { label: t('Find info (AniList, sources)…'), icon: 'search', onSelect: () => setEditing('search') },
-              ...(remote ? [] : [{ label: t('Find what comes next on a source…'), icon: 'compass' as const, onSelect: () => setFindingSequel(true) }]),
+              ...(local && !novel ? [{ label: t('Find what comes next on a source…'), icon: 'compass' as const, onSelect: () => setFindingSequel(true) }] : []),
               { label: t('Mark as read'), icon: 'check', onSelect: () => run(() => call('history.markRead', id)) },
               ...(history
                 ? [{ label: t('Remove from history'), icon: 'trash' as const, danger: true, onSelect: () => run(() => call('history.remove', [id])) }]
@@ -168,7 +178,7 @@ function MangaView({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className={`flex flex-col gap-8 md:flex-row ${intro === 'show' ? '' : 'manga-enter'}`}>
+      <div className="flex flex-col gap-8 md:flex-row">
         <Cover
           manga={{ ...manga, coverUrl: manga.largeCoverUrl ?? manga.coverUrl }}
           className="mx-auto w-52 shrink-0 self-start !rounded-3xl shadow-float md:mx-0 md:w-60"
@@ -257,7 +267,7 @@ function MangaView({ id }: { id: string }) {
               {manga.tags.map((t) => (
                 <Chip
                   key={t.key}
-                  onClick={() => remote && router.push(sourceHref(manga.source, `&tag=${encodeURIComponent(t.key)}&tagTitle=${encodeURIComponent(t.title)}`))}
+                  onClick={() => remote && !novel && router.push(sourceHref(manga.source, `&tag=${encodeURIComponent(t.key)}&tagTitle=${encodeURIComponent(t.title)}`))}
                 >
                   {t.title}
                 </Chip>
@@ -269,7 +279,7 @@ function MangaView({ id }: { id: string }) {
               <Description text={manga.description} collapsible={settings.collapseDescription} />
             </div>
           )}
-          {!remote && details && !manga.description && !details.edited && (
+          {local && details && !manga.description && !details.edited && (
             <button
               type="button"
               onClick={() => setEditing('search')}
@@ -282,7 +292,8 @@ function MangaView({ id }: { id: string }) {
               </span>
             </button>
           )}
-          {!remote && details && <SequelCard manga={manga} facts={facts} finding={findingSequel} setFinding={setFindingSequel} />}
+          {/* Un livre importé est complet : il n'a pas de suite à chercher sur une source de mangas */}
+          {local && !novel && details && <SequelCard manga={manga} facts={facts} finding={findingSequel} setFinding={setFindingSequel} />}
         </div>
       </div>
 
@@ -293,7 +304,7 @@ function MangaView({ id }: { id: string }) {
           options={[
             { value: 'chapters', label: kindsLabel(countKinds(facts)) },
             { value: 'bookmarks', label: t('Bookmarks') },
-            ...(remote ? [{ value: 'related' as const, label: t('Related') }] : []),
+            ...(remote && !novel ? [{ value: 'related' as const, label: t('Related') }] : []),
           ]}
         />
         {tab === 'chapters' && branches.length > 1 && (
@@ -319,7 +330,15 @@ function MangaView({ id }: { id: string }) {
       {tab === 'related' ? (
         <Related id={id} />
       ) : !details ? (
-        query.error ? <ErrorView error={query.error} onRetry={query.reload} /> : <Spinner />
+        query.error ? (
+          <ErrorView error={query.error} onRetry={query.reload} />
+        ) : (
+          // Un site de romans met plus de temps à donner sa liste de chapitres que le disque ou un site de mangas
+          <>
+            <Spinner />
+            {novel && <p className="-mt-10 pb-12 text-center text-xs font-semibold text-muted">{t('Loading the chapters…')}</p>}
+          </>
+        )
       ) : tab === 'chapters' ? (
         <ChapterList
           key={branch ?? ''}
@@ -386,6 +405,6 @@ function MangaView({ id }: { id: string }) {
       )}
     </div>
     </div>
-    </IntroFrame>
+    </>
   )
 }

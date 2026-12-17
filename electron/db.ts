@@ -1,17 +1,20 @@
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite'
+import path from 'node:path'
 import {
   DEFAULT_SETTINGS,
   type Bookmark,
   type Category,
   type Chapter,
   type History,
+  type Kind,
   type Manga,
   type MangaItem,
   type MangaEdit,
   type MangaPrefs,
   type Settings,
-} from '../shared/types'
+} from '../shared/types.ts'
 import { t } from '../shared/i18n.ts'
+import { kindOf } from '../shared/space.ts'
 import { readingOrder } from '../shared/chapters.ts'
 
 const SCHEMA = `
@@ -64,6 +67,7 @@ CREATE TABLE IF NOT EXISTS suggestions (
   manga_id TEXT PRIMARY KEY REFERENCES manga(id) ON DELETE CASCADE, rank INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS plugins (id TEXT PRIMARY KEY, info TEXT NOT NULL, code TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS scrobbles (
   manga_id TEXT NOT NULL REFERENCES manga(id) ON DELETE CASCADE,
   service TEXT NOT NULL, data TEXT NOT NULL, PRIMARY KEY (manga_id, service)
@@ -90,6 +94,8 @@ function keepDetails(old: Manga, summary: Manga): Manga {
 
 export class Database {
   private readonly db: DatabaseSync
+  /** Les sources qui publient des romans, d'après le catalogue du moteur */
+  private novelSources = new Set<string>()
 
   constructor(file: string) {
     this.db = new DatabaseSync(file)
@@ -107,7 +113,41 @@ export class Database {
     if (!this.all('PRAGMA table_info(manga)').some((c) => c.name === 'custom')) {
       this.db.exec('ALTER TABLE manga ADD COLUMN custom TEXT')
     }
+    // Mangas et romans : toute fiche et toute catégorie existante est un manga
+    for (const table of ['manga', 'categories']) {
+      if (!this.all(`PRAGMA table_info(${table})`).some((c) => c.name === 'kind')) {
+        this.db.exec(`ALTER TABLE ${table} ADD COLUMN kind TEXT NOT NULL DEFAULT 'manga'`)
+      }
+    }
     this.restoreNulls()
+  }
+
+  /**
+   * Retient les sources de romans du moteur et reclasse les fiches déjà enregistrées de ces sources.
+   * Le catalogue du moteur ignore les plugins : leurs fiches restent (ou redeviennent) des romans.
+   */
+  setNovelSources(names: Iterable<string>): void {
+    const list = [...names]
+    this.novelSources = new Set(list)
+    const kind = `CASE WHEN source LIKE 'plugin:%' OR source IN (SELECT value FROM json_each(?1)) THEN 'novel' ELSE 'manga' END`
+    this.run(`UPDATE manga SET kind = ${kind} WHERE source != 'LOCAL' AND kind != ${kind}`, JSON.stringify(list))
+  }
+
+  kind(id: string): Kind {
+    return this.get<{ kind: Kind }>('SELECT kind FROM manga WHERE id = ?', id)?.kind ?? 'manga'
+  }
+
+  /** Y a-t-il des romans, ou une source de romans que l'utilisateur a choisie ? */
+  hasNovels(enabledSources: Iterable<string>): boolean {
+    const used = this.get(
+      `SELECT 1 FROM manga WHERE kind = 'novel' AND (source = 'LOCAL' OR id IN (
+         SELECT manga_id FROM history UNION SELECT manga_id FROM favourites UNION SELECT manga_id FROM downloads))`,
+    )
+    if (used) {
+      return true
+    }
+    // Les sources des plugins sont toujours des sources de romans, même absentes du catalogue du moteur
+    return [...enabledSources].some((name) => kindOf({ source: name, url: '' }, this.novelSources) === 'novel')
   }
 
   /** Les anciennes versions du moteur omettaient les champs vides : ils redeviennent des null explicites. */
@@ -179,15 +219,17 @@ export class Database {
     const old = this.manga(manga.id)
     const merged = chapters || !old ? data : keepDetails(old, data)
     this.run(
-      `INSERT INTO manga (id, source, data, chapters, details_at) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO manga (id, source, data, chapters, details_at, kind) VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET data = excluded.data,
          chapters = COALESCE(excluded.chapters, manga.chapters),
-         details_at = MAX(excluded.details_at, manga.details_at)`,
+         details_at = MAX(excluded.details_at, manga.details_at),
+         kind = excluded.kind`,
       manga.id,
       manga.source,
       JSON.stringify(merged),
       chapters ? JSON.stringify(chapters) : null,
       chapters ? Date.now() : 0,
+      kindOf(manga, this.novelSources),
     )
   }
 
@@ -237,6 +279,18 @@ export class Database {
   }
 
   /** Une valeur à null efface la correction ; une valeur absente la laisse telle quelle. */
+  /**
+   * Les couvertures enregistrées ou choisies gardent l'adresse de leur fichier dans le dossier des données.
+   * Quand ce dossier change de nom, ces adresses suivent ; renvoie le nombre de fiches réparées.
+   */
+  relocateData(from: string, to: string): number {
+    const prefix = (dir: string) => encodeURIComponent(dir.replace(/[/\\]+$/, '') + path.sep)
+    if (prefix(from) === prefix(to)) return 0
+    const before = this.get<{ n: number }>('SELECT COUNT(*) AS n FROM manga WHERE instr(custom, ?) > 0', prefix(from))!.n
+    if (before) this.run('UPDATE manga SET custom = replace(custom, ?1, ?2) WHERE instr(custom, ?1) > 0', prefix(from), prefix(to))
+    return before
+  }
+
   setCustom(id: string, patch: { [K in keyof CustomInfo]?: CustomInfo[K] | null }): void {
     const next: Record<string, unknown> = { ...this.custom(id) }
     for (const [key, value] of Object.entries(patch)) {
@@ -259,8 +313,9 @@ export class Database {
   }
 
   item(manga: Manga): MangaItem {
-    const row = this.get<{ percent: number | null; fav: number; fresh: string | null; total: number | null; saved: number }>(
+    const row = this.get<{ percent: number | null; fav: number; fresh: string | null; total: number | null; saved: number; kind: Kind }>(
       `SELECT (SELECT percent FROM history WHERE manga_id = ?1) AS percent,
+              (SELECT kind FROM manga WHERE id = ?1) AS kind,
               EXISTS(SELECT 1 FROM favourites WHERE manga_id = ?1) AS fav,
               (SELECT fresh FROM tracks WHERE manga_id = ?1) AS fresh,
               (SELECT json_array_length(chapters) FROM manga WHERE id = ?1) AS total,
@@ -270,6 +325,7 @@ export class Database {
     const { chapters: _, ...rest } = this.shown(manga)
     return {
       ...rest,
+      kind: row.kind ?? kindOf(manga, this.novelSources),
       chapterCount: row.total ?? 0,
       downloadedCount: row.saved,
       percent: row.percent ?? -1,
@@ -316,6 +372,7 @@ export class Database {
     ).map((r) => ({
       id: r.id,
       title: r.title,
+      kind: r.kind,
       sortKey: r.sort_key,
       createdAt: r.created_at,
       track: !!r.track,
@@ -323,14 +380,15 @@ export class Database {
     }))
   }
 
-  createCategory(title: string, createdAt = Date.now(), track = true): number {
+  createCategory(title: string, createdAt = Date.now(), track = true, kind: Kind = 'manga'): number {
     const next = this.get<{ k: number }>('SELECT COALESCE(MAX(sort_key), 0) + 1 AS k FROM categories')!.k
     const result = this.run(
-      'INSERT INTO categories (title, sort_key, created_at, track) VALUES (?, ?, ?, ?)',
+      'INSERT INTO categories (title, sort_key, created_at, track, kind) VALUES (?, ?, ?, ?, ?)',
       title,
       next,
       createdAt,
       track ? 1 : 0,
+      kind,
     )
     return Number(result.lastInsertRowid)
   }

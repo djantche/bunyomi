@@ -20,7 +20,8 @@ export interface Ask {
   baseUrl: string
   system: string
   text: string
-  image: { data: Buffer; mime: string }
+  /** Absente pour un texte seul (romans, dictionnaire) */
+  image?: { data: Buffer; mime: string }
   schema: JsonSchema
 }
 
@@ -143,7 +144,7 @@ const gemini: Adapter = {
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ inline_data: { mime_type: image.mime, data: image.data.toString('base64') } }, { text }] }],
+        contents: [{ role: 'user', parts: [...(image ? [{ inline_data: { mime_type: image.mime, data: image.data.toString('base64') } }] : []), { text }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: forGemini(schema), temperature: 0.3 },
       }),
     })
@@ -231,13 +232,13 @@ const anthropic: Adapter = {
         max_tokens: 8192,
         temperature: 0.3,
         system,
-        tools: [{ name: 'page_translation', description: 'Report the text areas of the page and their translation.', input_schema: schema }],
+        tools: [{ name: 'page_translation', description: 'Report the translation.', input_schema: schema }],
         tool_choice: { type: 'tool', name: 'page_translation' },
         messages: [
           {
             role: 'user',
             content: [
-              { type: 'image', source: { type: 'base64', media_type: image.mime, data: image.data.toString('base64') } },
+              ...(image ? [{ type: 'image', source: { type: 'base64', media_type: image.mime, data: image.data.toString('base64') } }] : []),
               { type: 'text', text },
             ],
           },
@@ -310,7 +311,7 @@ function compatible(name: string, base: (baseUrl: string) => string): Adapter {
     async ask({ key, model, baseUrl, system, text, image, schema }) {
       const messages: any[] = [
         { role: 'system', content: system },
-        { role: 'user', content: [{ type: 'image_url', image_url: { url: `data:${image.mime};base64,${image.data.toString('base64')}` } }, { type: 'text', text }] },
+        { role: 'user', content: [...(image ? [{ type: 'image_url', image_url: { url: `data:${image.mime};base64,${image.data.toString('base64')}` } }] : []), { type: 'text', text }] },
       ]
       const call = (format: object) =>
         send(`${root(baseUrl)}/chat/completions`, { method: 'POST', headers: headers(key), body: JSON.stringify({ model, messages, response_format: format }) })

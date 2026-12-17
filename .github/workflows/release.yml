@@ -44,6 +44,7 @@ jobs:
         env:
           ANILIST_CLIENT_ID: ${{ vars.ANILIST_CLIENT_ID }}
           MAL_CLIENT_ID: ${{ vars.MAL_CLIENT_ID }}
+          MANGABAKA_CLIENT_ID: ${{ vars.MANGABAKA_CLIENT_ID }}
       - uses: actions/upload-artifact@v7
         with:
           name: kotatsu-${{ runner.os }}
@@ -67,6 +68,6 @@ jobs:
         with:
           path: release
           merge-multiple: true
-      - run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "Kotatsu Desktop ${GITHUB_REF_NAME#v}" --generate-notes --draft
+      - run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --title "Bunyomi ${GITHUB_REF_NAME#v}" --generate-notes --draft
         env:
           GH_TOKEN: ${{ github.token }}

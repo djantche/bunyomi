@@ -125,6 +125,10 @@ function Picker({ details, after, onClose }: { details: Details; after?: Chapter
           <Button small disabled={!unread.length} onClick={() => choose(unread)}>{t('Unread')} ({unread.length})</Button>
           <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 5))}>{t('Next 5')}</Button>
           <Button small disabled={!unread.length} onClick={() => choose(unread.slice(0, 10))}>{t('Next 10')}</Button>
+          {/* Un chapitre de roman se télécharge vite : on en prend volontiers davantage */}
+          {unread.length > 10 && chapters.length > 100 && (
+            <Button small onClick={() => choose(unread.slice(0, 50))}>{t('Next 50')}</Button>
+          )}
           <Button small variant="ghost" onClick={() => setSelected(new Set())} disabled={!selected.size}>{t('None')}</Button>
         </div>
         {unsure > 0 && (

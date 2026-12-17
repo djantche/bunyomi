@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>io.github.djantche.kotatsu-desktop</id>
+  <id>io.github.djantche.bunyomi</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
 
-  <name>Kotatsu Desktop</name>
-  <summary>Read manga, manhwa and webtoons</summary>
-  <summary xml:lang="fr">Lire des mangas, manhwas et webtoons</summary>
+  <name>Bunyomi</name>
+  <summary>Read manga, manhwa, webtoons and light novels</summary>
+  <summary xml:lang="fr">Lire des mangas, manhwas, webtoons et light novels</summary>
 
   <developer id="io.github.djantche">
     <name>Djantche Ngamo</name>
@@ -14,12 +14,13 @@
 
   <description>
     <p>
-      Kotatsu Desktop is a free manga reader, the desktop version of the Kotatsu-Redo Android app.
-      It is an independent project, not affiliated with the Kotatsu-Redo team.
+      Bunyomi is a free reader for manga and light novels. It started as the desktop version of the Kotatsu-Redo Android app
+      and is an independent project, not affiliated with the Kotatsu-Redo team.
     </p>
     <ul>
       <li>Read manga, manhwa and webtoons online from 900+ sources</li>
       <li>Read your own CBZ, CBR and ZIP files and image folders</li>
+      <li>Read light novels from LNReader plugins, with notes, a dictionary and chapter translation</li>
       <li>Download chapters to read offline</li>
       <li>A reader made for keyboard and mouse, with single page, double page, right-to-left and webtoon modes</li>
       <li>Library with favourites, history and new chapter notifications</li>
@@ -27,29 +28,29 @@
       <li>Import of your Kotatsu backup from Android</li>
     </ul>
     <p xml:lang="fr">
-      Kotatsu Desktop est un lecteur de mangas gratuit, la version pour ordinateur de l’application Android Kotatsu-Redo.
-      C’est un projet indépendant, sans lien avec l’équipe de Kotatsu-Redo.
+      Bunyomi est un lecteur gratuit de mangas et de light novels. Il est né comme version pour ordinateur de l’application Android Kotatsu-Redo
+      et reste un projet indépendant, sans lien avec l’équipe de Kotatsu-Redo.
     </p>
   </description>
 
-  <launchable type="desktop-id">io.github.djantche.kotatsu-desktop.desktop</launchable>
+  <launchable type="desktop-id">io.github.djantche.bunyomi.desktop</launchable>
 
-  <url type="homepage">https://github.com/djantche/kotatsu-desktop</url>
-  <url type="bugtracker">https://github.com/djantche/kotatsu-desktop/issues</url>
-  <url type="vcs-browser">https://github.com/djantche/kotatsu-desktop</url>
+  <url type="homepage">https://github.com/djantche/bunyomi</url>
+  <url type="bugtracker">https://github.com/djantche/bunyomi/issues</url>
+  <url type="vcs-browser">https://github.com/djantche/bunyomi</url>
 
   <screenshots>
     <screenshot type="default">
       <caption>The library of manga stored on the computer</caption>
-      <image>https://raw.githubusercontent.com/djantche/kotatsu-desktop/main/docs/screenshots/library.png</image>
+      <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/library.png</image>
     </screenshot>
     <screenshot>
       <caption>A manga page, in the dark theme</caption>
-      <image>https://raw.githubusercontent.com/djantche/kotatsu-desktop/main/docs/screenshots/manga.png</image>
+      <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/manga.png</image>
     </screenshot>
     <screenshot>
       <caption>The reader in double page</caption>
-      <image>https://raw.githubusercontent.com/djantche/kotatsu-desktop/main/docs/screenshots/reader.png</image>
+      <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/reader.png</image>
     </screenshot>
   </screenshots>
 
@@ -63,12 +64,13 @@
     <keyword>manhwa</keyword>
     <keyword>webtoon</keyword>
     <keyword>comic</keyword>
+    <keyword>novel</keyword>
     <keyword>cbz</keyword>
   </keywords>
 
   <branding>
-    <color type="primary" scheme_preference="light">#a99fff</color>
-    <color type="primary" scheme_preference="dark">#4338ca</color>
+    <color type="primary" scheme_preference="light">#f6a58a</color>
+    <color type="primary" scheme_preference="dark">#bd3320</color>
   </branding>
 
   <supports>

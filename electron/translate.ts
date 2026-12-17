@@ -14,14 +14,32 @@ import type {
   ModelOption,
   PageRequest,
   PageTranslation,
+  ExplainRequest,
+  Explanation,
   ProviderKey,
   Settings,
+  TextRequest,
+  TextTranslation,
   TranslatedBubble,
   TranslateProvider,
   TranslatorQuota,
   TranslatorState,
 } from '../shared/types'
 import { getLocale, t } from '../shared/i18n.ts'
+import {
+  AFTER_PARAGRAPHS,
+  BEFORE_PARAGRAPHS,
+  EXPLAIN_INSTRUCTIONS,
+  EXPLAIN_SCHEMA,
+  TEXT_INSTRUCTIONS,
+  TEXT_SCHEMA,
+  batches,
+  fingerprint,
+  readExplanation,
+  readGlossary,
+  readTextReply,
+  translatable,
+} from './translate-text'
 
 /** Largeur envoyée : assez pour lire les petites bulles, sans gonfler le nombre de jetons */
 const IMAGE_WIDTH = 1280
@@ -43,6 +61,12 @@ CREATE TABLE IF NOT EXISTS translations (
   chapter_id TEXT NOT NULL, page INTEGER NOT NULL, language TEXT NOT NULL,
   data TEXT NOT NULL, created_at INTEGER NOT NULL,
   PRIMARY KEY (manga_id, chapter_id, page, language)
+);
+CREATE TABLE IF NOT EXISTS text_translations (
+  manga_id TEXT NOT NULL REFERENCES manga(id) ON DELETE CASCADE,
+  chapter_id TEXT NOT NULL, idx INTEGER NOT NULL, language TEXT NOT NULL,
+  hash TEXT NOT NULL, translation TEXT NOT NULL, created_at INTEGER NOT NULL,
+  PRIMARY KEY (manga_id, chapter_id, idx, language)
 );
 `
 
@@ -166,7 +190,8 @@ export class Translator {
     private readonly allowed: (file: string) => boolean,
     private readonly settings: () => Settings,
   ) {
-    db.run(SCHEMA)
+    // `run` n'exécute qu'une instruction à la fois
+    for (const statement of SCHEMA.split(';').map((q) => q.trim()).filter(Boolean)) db.run(statement)
   }
 
   // ---- Clés ----
@@ -336,7 +361,8 @@ export class Translator {
 
   forget(mangaId: string | null): number {
     const result = mangaId ? this.db.run('DELETE FROM translations WHERE manga_id = ?', mangaId) : this.db.run('DELETE FROM translations')
-    return Number(result.changes)
+    const text = mangaId ? this.db.run('DELETE FROM text_translations WHERE manga_id = ?', mangaId) : this.db.run('DELETE FROM text_translations')
+    return Number(result.changes) + Number(text.changes)
   }
 
   // ---- Traduction ----
@@ -353,6 +379,171 @@ export class Translator {
     const work = this.translate(page, language).finally(() => this.inflight.delete(id))
     this.inflight.set(id, work)
     return work
+  }
+
+  // ---- Romans : le texte, paragraphe par paragraphe, dans son contexte ----
+
+  private readonly textInflight = new Map<string, Promise<TextTranslation>>()
+  private readonly explained = new Map<string, Explanation>()
+
+  /** Le service choisi et son modèle, ou une erreur qui dit quoi régler. */
+  private async ready(): Promise<{ provider: TranslateProvider; model: string }> {
+    const provider = this.provider()
+    if (!this.keyState(provider).configured) throw new Error(t('Choose a service and add its key in Settings → Translation to translate.'))
+    const model = this.model(provider) || (await this.models(provider).catch(() => []), this.model(provider))
+    if (!model) throw new Error(t('Choose a model in Settings → Translation.'))
+    return { provider, model }
+  }
+
+  textCached(mangaId: string, chapterId: string, paragraphs: string[]): (string | null)[] {
+    const rows = new Map(
+      this.db
+        .all<{ idx: number; hash: string; translation: string }>(
+          'SELECT idx, hash, translation FROM text_translations WHERE manga_id = ? AND chapter_id = ? AND language = ?',
+          mangaId,
+          chapterId,
+          this.language(),
+        )
+        .map((r) => [r.idx, r]),
+    )
+    return paragraphs.map((text, i) => {
+      const row = rows.get(i)
+      return row && row.hash === fingerprint(text) ? row.translation : null
+    })
+  }
+
+  async text(request: TextRequest, fresh = false): Promise<TextTranslation> {
+    const language = this.language()
+    const from = Math.max(0, Math.min(request.from, request.paragraphs.length))
+    const to = Math.max(from, Math.min(request.to, request.paragraphs.length))
+    const id = `${request.mangaId}\n${request.chapterId}\n${from}\n${to}\n${language}`
+    const pending = this.textInflight.get(id)
+    if (pending && !fresh) return pending
+    const work = this.translateText(request, from, to, language, fresh).finally(() => this.textInflight.delete(id))
+    this.textInflight.set(id, work)
+    return work
+  }
+
+  private async translateText(request: TextRequest, from: number, to: number, language: string, fresh: boolean): Promise<TextTranslation> {
+    const { mangaId, chapterId, paragraphs } = request
+    const cached = fresh ? paragraphs.map(() => null) : this.textCached(mangaId, chapterId, paragraphs)
+    const range = Array.from({ length: to - from }, (_, i) => from + i)
+    const wanted = range.filter((i) => translatable(paragraphs[i]) && cached[i] === null)
+    let model = this.model(this.provider())
+    if (wanted.length) {
+      const ready = await this.ready()
+      model = ready.model
+      const manga = this.db.requireManga(mangaId)
+      const chapter = manga.chapters?.find((c) => c.id === chapterId)
+      for (const batch of batches(paragraphs, wanted)) {
+        await this.slot()
+        let reply: unknown
+        try {
+          reply = await this.complete(ready.provider, ready.model, {
+            system: TEXT_INSTRUCTIONS.replaceAll('{language}', languageName(language)),
+            text: `${this.novelContext(manga, chapter?.title || (chapter ? `#${chapter.number}` : ''), language, paragraphs, cached, batch)}\n\nParagraphs to translate:\n${batch.map((i) => `[${i}] ${paragraphs[i]}`).join('\n')}`,
+            schema: TEXT_SCHEMA,
+          })
+        } finally {
+          this.release()
+        }
+        const found = readTextReply(reply, batch)
+        this.db.transaction(() => {
+          for (const [i, translation] of found) {
+            cached[i] = translation
+            this.db.run(
+              'INSERT INTO text_translations VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET hash = excluded.hash, translation = excluded.translation, created_at = excluded.created_at',
+              mangaId,
+              chapterId,
+              i,
+              language,
+              fingerprint(paragraphs[i]),
+              translation,
+              Date.now(),
+            )
+          }
+        })
+        this.learn(mangaId, language, readGlossary(reply))
+      }
+    }
+    // Une ligne sans lettres reste telle quelle ; un paragraphe que le service a oublié reste vide, à redemander
+    return { language, model, items: range.map((i) => (translatable(paragraphs[i]) ? (cached[i] ?? '') : paragraphs[i])) }
+  }
+
+  /** Les noms rencontrés rejoignent le glossaire de l'œuvre, sans écraser ce que l'utilisateur a corrigé */
+  private learn(mangaId: string, language: string, entries: { term: string; translation: string }[]): void {
+    const glossary = this.glossary(mangaId, language)
+    const known = new Set(glossary.map((e) => e.term.toLowerCase()))
+    const added = entries.filter((e) => !known.has(e.term.trim().toLowerCase()))
+    if (added.length) this.setGlossary(mangaId, [...glossary, ...added], language)
+  }
+
+  /** La série, son glossaire et, pour un chapitre, ce qui précède déjà traduit et ce qui suit pour le sens */
+  private novelContext(manga: Manga, chapter: string, language: string, paragraphs: string[], cached: (string | null)[], batch: number[]): string {
+    const parts = [this.seriesContext(manga, language)]
+    if (chapter) parts.push(`Chapter: ${chapter}`)
+    const first = batch[0]
+    const before: string[] = []
+    for (let i = Math.max(0, first - BEFORE_PARAGRAPHS); i < first; i++) {
+      if (!translatable(paragraphs[i])) continue
+      const original = paragraphs[i].slice(0, 500)
+      before.push(cached[i] ? `[${i}] ${original} → ${cached[i]!.slice(0, 500)}` : `[${i}] ${original}`)
+    }
+    parts.push(before.length ? `Previous paragraphs (translated when a translation is shown):\n${before.join('\n')}` : 'Previous paragraphs: (this is the start of the chapter)')
+    const after: string[] = []
+    for (let i = batch[batch.length - 1] + 1; i < paragraphs.length && after.length < AFTER_PARAGRAPHS; i++) {
+      if (translatable(paragraphs[i])) after.push(`[${i}] ${paragraphs[i].slice(0, 500)}`)
+    }
+    if (after.length) parts.push(`Following paragraphs (context only, do not translate):\n${after.join('\n')}`)
+    return parts.join('\n\n').replaceAll('{language}', languageName(language))
+  }
+
+  private seriesContext(manga: Manga, language: string): string {
+    const parts: string[] = []
+    const titles = [manga.title, ...manga.altTitles.filter((a) => a !== manga.title).slice(0, 3)]
+    parts.push(`Series: ${titles.map((s) => `"${s}"`).join(' / ')}`)
+    if (manga.authors.length) parts.push(`Authors: ${manga.authors.join(', ')}`)
+    if (manga.tags.length) parts.push(`Genres: ${manga.tags.slice(0, 10).map((tag) => tag.title).join(', ')}`)
+    const synopsis = manga.description?.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()
+    if (synopsis) parts.push(`Synopsis: ${synopsis.slice(0, 900)}`)
+    const glossary = this.glossary(manga.id, language)
+    parts.push(glossary.length ? `Glossary (always use these {language} forms):\n${glossary.map((e) => `- ${e.term} → ${e.translation}`).join('\n')}` : 'Glossary: (empty)')
+    return parts.join('\n')
+  }
+
+  /** Un mot ou un passage choisi par le lecteur, expliqué d'après la phrase, la scène et l'œuvre */
+  async explain(request: ExplainRequest): Promise<Explanation> {
+    const language = this.language()
+    const selection = request.selection.trim().slice(0, 600)
+    if (!selection) return readExplanation(null)
+    const key = `${request.mangaId}\n${language}\n${selection}\n${fingerprint(request.paragraph)}`
+    const hit = this.explained.get(key)
+    if (hit) return hit
+    const { provider, model } = await this.ready()
+    const manga = this.db.requireManga(request.mangaId)
+    const chapter = manga.chapters?.find((c) => c.id === request.chapterId)
+    const text = [
+      this.seriesContext(manga, language).replaceAll('{language}', languageName(language)),
+      chapter ? `Chapter: ${chapter.title || `#${chapter.number}`}` : '',
+      request.before.trim() ? `Paragraph before: ${request.before.slice(0, 600)}` : '',
+      `Paragraph containing the selection: ${request.paragraph.slice(0, 1500)}`,
+      request.after.trim() ? `Paragraph after: ${request.after.slice(0, 600)}` : '',
+      `Selection: "${selection}"`,
+    ]
+      .filter(Boolean)
+      .join('\n\n')
+    await this.slot()
+    let reply: unknown
+    try {
+      reply = await this.complete(provider, model, { system: EXPLAIN_INSTRUCTIONS.replaceAll('{language}', languageName(language)), text, schema: EXPLAIN_SCHEMA })
+    } finally {
+      this.release()
+    }
+    const result = readExplanation(reply)
+    if (!result.translation) throw new Error(t('The service gave no answer. Try again.'))
+    if (this.explained.size >= 300) this.explained.delete(this.explained.keys().next().value!)
+    this.explained.set(key, result)
+    return result
   }
 
   private async slot(): Promise<void> {
@@ -460,18 +651,19 @@ export class Translator {
     return parts.join('\n\n').replaceAll('{language}', languageName(language))
   }
 
-  /** Un appel au service, relancé quand il est surchargé ou demande d'attendre un peu */
   private async ask(provider: TranslateProvider, model: string, language: string, image: { data: Buffer; mime: string }, context: string): Promise<Reply> {
-    const adapter = ADAPTERS[provider]
-    const request = {
-      key: this.key(provider)?.value ?? '',
-      model,
-      baseUrl: this.settings().translateBaseUrl,
+    return (await this.complete(provider, model, {
       system: INSTRUCTIONS.replaceAll('{language}', languageName(language)),
       text: `${context}\n\nTranslate this page.`,
       image,
       schema: RESPONSE_SCHEMA,
-    }
+    })) as Reply
+  }
+
+  /** Un appel au service, relancé quand il est surchargé ou demande d'attendre un peu */
+  private async complete(provider: TranslateProvider, model: string, ask: { system: string; text: string; image?: { data: Buffer; mime: string }; schema: JsonSchema }): Promise<unknown> {
+    const adapter = ADAPTERS[provider]
+    const request = { key: this.key(provider)?.value ?? '', model, baseUrl: this.settings().translateBaseUrl, ...ask }
     for (let attempt = 0; ; attempt++) {
       this.recent.set(provider, [...(this.recent.get(provider) ?? []), Date.now()])
       try {
@@ -482,7 +674,7 @@ export class Translator {
           u.outputTokens += answer.outputTokens
           if (answer.live) u.live = answer.live
         })
-        return (answer.json ?? {}) as Reply
+        return answer.json ?? {}
       } catch (error) {
         if (!(error instanceof ProviderError)) throw error
         this.count(provider, (u) => {

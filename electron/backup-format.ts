@@ -219,3 +219,18 @@ export function statsByDay(sessions: any[]): { mangaId: string; day: string; ms:
   }
   return [...days.values()]
 }
+
+/** Les sauvegardes faites sous l'ancien nom de l'application comptent aussi dans la rotation. */
+const BACKUP_NAME = /^(?:bunyomi|kotatsu_desktop)_(\d{8}-\d{4})\.bk\.zip$/
+
+/** Les plus anciennes sauvegardes d'une liste de fichiers, au-delà des `keep` plus récentes. */
+export function expiredBackups(names: string[], keep: number): string[] {
+  return names
+    .flatMap((name) => {
+      const stamp = BACKUP_NAME.exec(name)?.[1]
+      return stamp ? [{ name, stamp }] : []
+    })
+    .sort((a, b) => a.stamp.localeCompare(b.stamp))
+    .slice(0, -keep)
+    .map((entry) => entry.name)
+}

@@ -350,7 +350,8 @@ export function QuotaView({ quota }: { quota: TranslatorQuota }) {
 }
 
 /** Fenêtre d'accueil du lecteur quand le service choisi n'est pas prêt */
-export function KeyDialog({ onClose, onReady }: { onClose: () => void; onReady: () => void }) {
+/** [text] : pour traduire du texte (romans) plutôt que des pages */
+export function KeyDialog({ onClose, onReady, text }: { onClose: () => void; onReady: () => void; text?: boolean }) {
   const { settings, update } = useSettings()
   const [state, setState] = useState<TranslatorState | null>(null)
   const provider = settings.translateProvider
@@ -358,9 +359,11 @@ export function KeyDialog({ onClose, onReady }: { onClose: () => void; onReady: 
     call('translate.state').then(setState, () => {})
   }, [provider, settings.translateBaseUrl])
   return (
-    <Modal title={t('Translate pages with AI')} onClose={onClose} wide>
+    <Modal title={text ? t('Translate the text with AI') : t('Translate pages with AI')} onClose={onClose} wide>
       <p className="mb-4 text-sm">
-        {t('An AI reads each page and translates its bubbles, with your own key. Each page is translated once and kept on this PC, readable offline. Gemini has a free tier; Claude and OpenAI are paid per page.')}
+        {text
+          ? t('An AI translates the chapter paragraph by paragraph, knowing the series, its names and what comes before, with your own key. Each paragraph is translated once and kept on this PC, readable offline. Gemini has a free tier; Claude and OpenAI are paid per use.')
+          : t('An AI reads each page and translates its bubbles, with your own key. Each page is translated once and kept on this PC, readable offline. Gemini has a free tier; Claude and OpenAI are paid per page.')}
       </p>
       <div className="mb-4">
         <ProviderPicker value={provider} onChange={(translateProvider) => update({ translateProvider })} />

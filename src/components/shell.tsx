@@ -12,6 +12,7 @@ import { ReaderView, type ReaderTarget } from './reader/reader'
 import { Button, Input, Modal, Spinner } from './ui'
 import { Splash } from './splash'
 import { setLocale, t, tx } from '../../shared/i18n'
+import type { Kind } from '../../shared/types'
 import type { Locale } from '../../shared/i18n'
 
 interface SettingsValue {
@@ -95,6 +96,41 @@ function NavLink({ href, label, icon, badge }: { href: string; label: string; ic
   )
 }
 
+const SPACES: { kind: Kind; label: 'Manga' | 'Novels'; icon: IconName }[] = [
+  { kind: 'manga', label: 'Manga', icon: 'image' },
+  { kind: 'novel', label: 'Novels', icon: 'book' },
+]
+
+/** Le choix entre l'espace des mangas et celui des romans, quand la bibliothèque les sépare et en contient. */
+function SpaceSwitch() {
+  const { settings, update } = useSettings()
+  const novels = useQuery(() => call('library.hasNovels'), [], ['library'])
+  if (!settings.separateNovels || !novels.data) return null
+  return (
+    <div role="radiogroup" aria-label={t('Library space')} className="mb-3 flex flex-col gap-1 rounded-xl bg-ink/[0.045] p-1 lg:flex-row">
+      {SPACES.map(({ kind, label, icon }) => {
+        const active = settings.space === kind
+        return (
+          <button
+            key={kind}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            title={tx(label)}
+            onClick={() => !active && update({ space: kind })}
+            className={`flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg text-[13px] font-semibold transition ${
+              active ? 'bg-surface text-accent shadow-sm dark:bg-softer' : 'text-muted hover:text-ink'
+            }`}
+          >
+            <Icon name={icon} size={16} />
+            <span className="hidden lg:block">{tx(label)}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 function Sidebar() {
   const router = useRouter()
   const updates = useQuery(() => call('updates.list'), [], ['updates', 'library'])
@@ -108,8 +144,8 @@ function Sidebar() {
       <div className="mb-4 flex h-10 items-center justify-center gap-2.5 lg:justify-start lg:px-1.5">
         <img src="/icon.svg" alt="" draggable={false} className="size-9 shrink-0 drop-shadow-sm" />
         <span className="hidden leading-tight lg:block">
-          <span className="block text-[15px] font-extrabold tracking-tight">Kotatsu</span>
-          <span className="block text-[11px] font-semibold text-muted">Desktop</span>
+          <span className="block text-[15px] font-extrabold tracking-tight">Bunyomi</span>
+          <span className="block text-[11px] font-semibold text-muted">{t('Manga & novels')}</span>
         </span>
       </div>
       <button
@@ -122,6 +158,7 @@ function Sidebar() {
         <span className="hidden flex-1 text-left lg:block">{t('Search')}</span>
         <kbd className="hidden rounded-md bg-surface px-1.5 text-[11px] font-bold shadow-sm lg:block">Ctrl K</kbd>
       </button>
+      <SpaceSwitch />
       <nav className="no-scrollbar flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
         {NAV.map((group) => (
           <div key={tx(group.title)} className="flex flex-col gap-0.5">
@@ -247,6 +284,8 @@ export function Shell({ children }: { children: ReactNode }) {
     call('settings.set', patch)
       .then((next) => {
         setSettings(next)
+        // Les listes déjà affichées sont celles de l'ancien espace
+        if ('space' in patch || 'separateNovels' in patch) refreshQueries()
         if ('language' in patch) return syncLocale()
       })
       .catch((error) => setMessage(toAppError(error).message))

@@ -78,7 +78,7 @@ export default function LocalPage() {
   return (
     <Page
       title={t('On this PC')}
-      subtitle={t('Your downloads, CBZ, CBR and ZIP archives and image folders.')}
+      subtitle={t('Your downloads, CBZ, CBR and ZIP archives, image folders and EPUB and PDF books.')}
       toolbar={
         !!items?.length && (
       <div className="flex flex-wrap items-center gap-2">

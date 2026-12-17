@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, Notification, protocol } from 'electron'
-import { existsSync, mkdirSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { ApiMethod, ApiResponse, AppError, Settings } from '../shared/types'
@@ -12,17 +12,37 @@ import { evaluateJs, intercept, setupSourceSession, sourceSession } from './brow
 import { Database } from './db'
 import { Downloads } from './downloads'
 import { Engine, EngineError } from './engine'
-import { IMAGE_SCHEME, loadImage, registerImageProtocol, trimCache } from './images'
-import { cacheRoot, userDirs } from './paths'
+import { IMAGE_SCHEME, loadImage, mimeOf, registerImageProtocol, setPluginImageLoader, trimCache } from './images'
+import { adoptLegacyData, cacheRoot, LEGACY_DATA_NAMES, userDirs } from './paths'
+import { Plugins } from './plugins/manager'
+import { pluginId } from './plugins/model'
+import { sessionFetch } from './plugins/network'
 import { Sources } from './sources'
 import { Tracker } from './tracker'
 import { Updater } from './updates'
 import { resolveLocale, setLocale, t, tn } from '../shared/i18n.ts'
 
 const root = path.join(__dirname, '..')
-const devUrl = process.env.KOTATSU_DEV_URL
+const devUrl = process.env.BUNYOMI_DEV_URL
 
-if (process.env.KOTATSU_DATA_DIR) app.setPath('userData', process.env.KOTATSU_DATA_DIR)
+if (process.env.BUNYOMI_DATA_DIR) app.setPath('userData', process.env.BUNYOMI_DATA_DIR)
+else {
+  // L'application s'appelait autrement : on reprend la bibliothèque et les réglages au lieu de repartir de zéro
+  const home = app.getPath('appData')
+  app.setPath(
+    'userData',
+    adoptLegacyData(
+      app.getPath('userData'),
+      LEGACY_DATA_NAMES.map((name) => path.join(home, name)),
+      {
+        exists: existsSync,
+        list: (dir) => readdirSync(dir),
+        move: renameSync,
+        remove: (p) => rmSync(p, { recursive: true, force: true }),
+      },
+    ),
+  )
+}
 // Sous Flatpak, la fenêtre doit porter l'identifiant de l'application pour que le bureau lui associe son icône
 if (process.env.FLATPAK_ID) app.setDesktopName(`${process.env.FLATPAK_ID}.desktop`)
 
@@ -69,7 +89,7 @@ function main(): void {
   const dataDir = app.getPath('userData')
   const dirs = userDirs(app.getPath('documents'))
   // Un profil d'essai garde son cache avec lui
-  const cacheDir = process.env.KOTATSU_DATA_DIR
+  const cacheDir = process.env.BUNYOMI_DATA_DIR
     ? path.join(dataDir, 'cache')
     : cacheRoot(app.getName(), process.platform, process.env, app.getPath('home'))
   // Ancien emplacement du cache, à l'intérieur du profil
@@ -82,6 +102,8 @@ function main(): void {
   setupSourceSession(userAgent)
 
   const db = new Database(path.join(dataDir, 'library.db'))
+  // Les couvertures enregistrées sous l'ancien nom pointent encore vers l'ancien dossier
+  if (!process.env.BUNYOMI_DATA_DIR) for (const name of LEGACY_DATA_NAMES) db.relocateData(path.join(app.getPath('appData'), name), dataDir)
   const coversDir = path.join(dataDir, 'covers')
   const settings = (): Settings => db.settings()
   if (!settings().downloadDir) db.updateSettings({ downloadDir: dirs.downloads })
@@ -171,12 +193,33 @@ function main(): void {
   }
 
   const updater = new Updater(() => settings().autoUpdate, (state) => emit('update', state))
-  const sources = new Sources(db, () => engine, settings)
+  // Les sources de romans (plugins LNReader) tournent à part, et passent par la session des sources
+  const plugins = new Plugins({
+    db,
+    hostFile: path.join(__dirname, 'plugin-host.js').replace('app.asar', 'app.asar.unpacked'),
+    execPath: process.execPath,
+    fetch: (request) => sessionFetch(sourceSession(), request),
+  })
+  setPluginImageLoader(async (source, url) => {
+    const id = pluginId(source)
+    const installed = plugins.info(id)
+    // Sans adresse : l'icône de la source, qui est dans le dépôt même quand le plugin n'est pas installé
+    const info = installed ?? (await plugins.catalog().catch(() => [])).find((p) => p.id === id)
+    const target = url ?? info?.iconUrl
+    if (!target || !/^https?:\/\//i.test(target)) throw new Error(t('Address not allowed'))
+    const headers = installed && url ? await plugins.imageHeaders(id).catch(() => ({})) : {}
+    const response = await sourceSession().fetch(target, { headers: { ...(info ? { Referer: info.site } : {}), ...headers } })
+    if (!response.ok) throw new Error(t('Image: error {status}', { status: response.status }))
+    const data = Buffer.from(await response.arrayBuffer())
+    return { data, mime: mimeOf(data) }
+  })
+  const sources = new Sources(db, () => engine, settings, plugins)
 
   const downloads = new Downloads({
     db,
     settings,
     pages: (manga, chapter) => sources.pages(manga, chapter),
+    text: (manga, chapter) => sources.onlineText(manga, chapter),
     image: (src) => loadImage(src, engine, allowedPath),
     keepCover: (manga) => keepCover(db, coversDir, manga, (src) => loadImage(src, engine, allowedPath)),
     changed: () => emit('downloads'),
@@ -213,6 +256,7 @@ function main(): void {
     sources,
     downloads,
     tracker,
+    plugins,
     window: () => window,
     settings,
     applySettings,
@@ -276,7 +320,7 @@ function main(): void {
       if (settings().confirmExit && !confirmed && !updater.installing) {
         const choice = dialog.showMessageBoxSync(window!, {
           type: 'question',
-          message: t('Quit Kotatsu?'),
+          message: t('Quit Bunyomi?'),
           buttons: [t('Quit'), t('Cancel')],
           cancelId: 1,
         })

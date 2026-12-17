@@ -23,7 +23,7 @@ export class Updater {
     this.state = { status: this.supported ? 'idle' : 'unsupported' }
     if (!this.supported) return
     // Pour essayer une mise à jour sans publier : un dossier servi en HTTP, avec latest*.yml et les fichiers
-    if (process.env.KOTATSU_UPDATE_URL) autoUpdater.setFeedURL({ provider: 'generic', url: process.env.KOTATSU_UPDATE_URL })
+    if (process.env.BUNYOMI_UPDATE_URL) autoUpdater.setFeedURL({ provider: 'generic', url: process.env.BUNYOMI_UPDATE_URL })
     autoUpdater.autoDownload = false
     autoUpdater.autoInstallOnAppQuit = true
     autoUpdater.on('checking-for-update', () => this.set({ status: 'checking' }))

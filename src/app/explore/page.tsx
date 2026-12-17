@@ -9,6 +9,7 @@ import { Button, Empty, ErrorView, IconButton, Input, Page, Select, Spinner, Tab
 import { call, useQuery } from '@/lib/api'
 import { label, languageName, sourceHref } from '@/lib/format'
 import { getLocale, t } from '../../../shared/i18n'
+import { sourceInSpace, spaceOf } from '../../../shared/space'
 
 const PAGE = 120
 
@@ -38,8 +39,10 @@ export default function ExplorePage() {
   )
 
   const needle = search.trim().toLowerCase()
+  // Le catalogue montre tout, pour pouvoir y trouver une première source de romans ; « Mes sources » suit l'espace
+  const space = spaceOf(settings)
   const mine = available
-    .filter((s) => (s.enabled || s.pinned) && s.title.toLowerCase().includes(needle))
+    .filter((s) => (s.enabled || s.pinned) && sourceInSpace(s.contentType, space) && s.title.toLowerCase().includes(needle))
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.usedAt - a.usedAt || a.title.localeCompare(b.title))
   const catalog = available.filter(
     (s) =>

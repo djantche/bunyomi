@@ -80,6 +80,7 @@ const KINDS: Record<ImportCandidate['kind'], string> = {
   kotatsu: 'Kotatsu download',
   series: 'Series',
   volume: 'Single volume',
+  book: 'Book',
 }
 
 export interface Scan {

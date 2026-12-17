@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
 import { test } from 'node:test'
-import { long, longHash, mangaFromBackup, mangaFromIndex, mangaToBackup, parseBackupJson, settingsFromAndroid, statsByDay, stringifyBackupJson } from '../electron/backup-format.ts'
+import { expiredBackups, long, longHash, mangaFromBackup, mangaFromIndex, mangaToBackup, parseBackupJson, settingsFromAndroid, statsByDay, stringifyBackupJson } from '../electron/backup-format.ts'
 import { cleanTitle, mergeChapters, safeName, similarity } from '../electron/names.ts'
-import { cacheRoot } from '../electron/paths.ts'
+import { adoptLegacyData, cacheRoot } from '../electron/paths.ts'
 import { trashTargets } from '../electron/removal.ts'
 import { matchesFilterScript } from '../electron/predicate.ts'
 
@@ -142,4 +142,49 @@ test('un chapitre téléchargé reste listé quand la source le retire', () => {
   const listed = [chapter('a', 1), chapter('c', 3)]
   assert.deepEqual(mergeChapters(listed, [chapter('b', 2), chapter('a', 1)]).map((c) => c.id), ['a', 'b', 'c'])
   assert.equal(mergeChapters(listed, [chapter('a', 1)]), listed)
+})
+
+test('la rotation des sauvegardes compte celles de l’ancien nom et trie par date', () => {
+  const names = [
+    'kotatsu_desktop_20260101-1000.bk.zip',
+    'bunyomi_20260301-1000.bk.zip',
+    'kotatsu_desktop_20260201-1000.bk.zip',
+    'bunyomi_20260401-1000.bk.zip',
+    'photo.zip',
+  ]
+  assert.deepEqual(expiredBackups(names, 2), ['kotatsu_desktop_20260101-1000.bk.zip', 'kotatsu_desktop_20260201-1000.bk.zip'])
+  assert.deepEqual(expiredBackups(names, 10), [])
+})
+
+test('le profil d’un ancien nom est repris, sans jamais écraser le nouveau', () => {
+  const join = path.posix.join
+  const make = (files: string[]) => {
+    const present = new Set<string>(files)
+    return {
+      present,
+      fs: {
+        exists: (p: string) => [...present].some((f) => f === p || f.startsWith(`${p}/`)),
+        list: (dir: string) => [...new Set([...present].filter((f) => f.startsWith(`${dir}/`)).map((f) => f.slice(dir.length + 1).split('/')[0]))],
+        move: (from: string, to: string) => {
+          for (const f of [...present]) if (f === from || f.startsWith(`${from}/`)) { present.delete(f); present.add(to + f.slice(from.length)) }
+        },
+        remove: (p: string) => {
+          for (const f of [...present]) if (f === p || f.startsWith(`${p}/`)) present.delete(f)
+        },
+      },
+    }
+  }
+  // Chromium a déjà recréé son cache dans le nouveau dossier : la bibliothèque et les couvertures passent, pas le cache
+  const a = make(['/cfg/Kotatsu Desktop/library.db', '/cfg/Kotatsu Desktop/covers/1.jpg', '/cfg/Kotatsu Desktop/Cache/x', '/cfg/Bunyomi/Cache/y'])
+  assert.equal(adoptLegacyData('/cfg/Bunyomi', ['/cfg/Kotatsu Desktop'], a.fs, join), '/cfg/Bunyomi')
+  assert.deepEqual([...a.present].sort(), ['/cfg/Bunyomi/Cache/y', '/cfg/Bunyomi/covers/1.jpg', '/cfg/Bunyomi/library.db'])
+  // Un profil déjà présent n'est jamais écrasé
+  const b = make(['/cfg/Kotatsu Desktop/library.db', '/cfg/Bunyomi/library.db'])
+  assert.equal(adoptLegacyData('/cfg/Bunyomi', ['/cfg/Kotatsu Desktop'], b.fs, join), '/cfg/Bunyomi')
+  assert.ok(b.present.has('/cfg/Kotatsu Desktop/library.db'))
+  // Si la bibliothèque ne peut pas être déplacée, on garde l'ancien dossier
+  const c = make(['/cfg/Kotatsu Desktop/library.db'])
+  assert.equal(adoptLegacyData('/cfg/Bunyomi', ['/cfg/Kotatsu Desktop'], { ...c.fs, move: () => { throw new Error('EXDEV') } }, join), '/cfg/Kotatsu Desktop')
+  // Rien à reprendre
+  assert.equal(adoptLegacyData('/cfg/Bunyomi', ['/cfg/Kotatsu Desktop'], make([]).fs, join), '/cfg/Bunyomi')
 })

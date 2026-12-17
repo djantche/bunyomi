@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { chapterFacts, chapterName, countKinds, coverage, isCovered, kindsLabel, readingOrder, simplifiesNames, volumesIn } from '../shared/chapters.ts'
+import { chapterFacts, chapterName, countKinds, coverage, isCovered, kindsLabel, novelTitle, readingOrder, simplifiesNames, volumesIn } from '../shared/chapters.ts'
 import { setLocale } from '../shared/i18n.ts'
 import type { Chapter } from '../shared/types.ts'
 
@@ -165,4 +165,14 @@ test('la suite sur une source : ce que les fichiers couvrent déjà', () => {
   const silent = coverage(facts(['Shine T01', 'Shine T22']), [chapterFacts(chapter('Chapitre 190'))])
   assert.equal(isCovered(silent, chapterFacts(chapter('Chapitre 190'))), null)
   assert.equal(isCovered(coverage([]), chapterFacts(chapter('Chapitre 1'))), false)
+})
+
+test('le titre d’un chapitre de roman ne répète pas le numéro déjà affiché', () => {
+  assert.equal(novelTitle('Chapitre 2334 - Fang Yuan affronte', '2334'), 'Fang Yuan affronte')
+  assert.equal(novelTitle('Chapter 12: The gate', '12'), 'The gate')
+  assert.equal(novelTitle('Chapter 1.5 – Interlude', '1.5'), 'Interlude')
+  // Un autre numéro, ou un titre réduit au préfixe, reste intact
+  assert.equal(novelTitle('Chapitre 12 - Suite', '2'), 'Chapitre 12 - Suite')
+  assert.equal(novelTitle('Chapter 7', '7'), 'Chapter 7')
+  assert.equal(novelTitle('La lettre de Bénarès', '1'), 'La lettre de Bénarès')
 })

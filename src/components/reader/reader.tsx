@@ -2,6 +2,8 @@
 
 // Le lecteur est une vue posée par-dessus l'application, hors de l'historique : une fois fermé,
 // seul un nouveau « Lire » le rouvre.
+import { kindOf } from '../../../shared/space'
+import { NovelReader } from './novel-reader'
 import { useEffect, useRef, useState } from 'react'
 import type { AppError, ColorFilter, Details, ReaderMode, ReaderPage, TapAction } from '../../../shared/types'
 import { Icon } from '@/components/icons'
@@ -51,8 +53,12 @@ function ReaderLoader(props: Start) {
       </div>
     )
   }
+  // Un roman se lit dans son propre lecteur : du texte, pas des pages d'images
+  if (kindOf(details.data.manga, NO_SOURCES) === 'novel') return <NovelReader {...props} details={details.data} />
   return <Reader {...props} details={details.data} />
 }
+
+const NO_SOURCES: ReadonlySet<string> = new Set()
 
 const NO_FILTER: ColorFilter = { brightness: 0, contrast: 0, inverted: false, grayscale: false, book: false }
 

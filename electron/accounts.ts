@@ -2,13 +2,23 @@
 import { BrowserWindow, net, safeStorage } from 'electron'
 import type { TrackerAccount, TrackerEntry, TrackerLink, TrackerResult, TrackerService } from '../shared/types'
 import type { Database } from './db'
-import { progressPatch, REDIRECT_URI, SERVICES, type Service, type Tokens } from './scrobble'
+import { isPersonalToken, progressPatch, REDIRECT_URI, SERVICES, type Service, type Tokens } from './scrobble'
 import { t } from '../shared/i18n.ts'
 
-const NAMES: TrackerService[] = ['anilist', 'mal']
+const NAMES: TrackerService[] = ['anilist', 'mal', 'mangabaka']
 
 /** Identifiants fournis avec l'application (voir scripts/electron.mjs) : rien à configurer pour ces services. */
-const BUILT_IN: Partial<Record<TrackerService, string>> = { anilist: process.env.ANILIST_CLIENT_ID, mal: process.env.MAL_CLIENT_ID }
+const BUILT_IN: Partial<Record<TrackerService, string>> = {
+  anilist: process.env.ANILIST_CLIENT_ID,
+  mal: process.env.MAL_CLIENT_ID,
+  mangabaka: process.env.MANGABAKA_CLIENT_ID,
+}
+
+/** Les services où un jeton personnel tient lieu de connexion. */
+const PERSONAL_TOKEN: TrackerService[] = ['mangabaka']
+
+/** Un jeton personnel dure un an et ne se renouvelle pas : on le garde « valide » jusqu'à son expiration réelle. */
+const PERSONAL_TOKEN_LIFE = 360 * 86_400_000
 
 interface Stored {
   clientId?: string
@@ -25,7 +35,7 @@ export class Accounts {
     private readonly window: () => BrowserWindow | null,
   ) {
     const fetcher = (url: string, init?: RequestInit) => net.fetch(url, init)
-    this.services = { anilist: SERVICES.anilist(fetcher), mal: SERVICES.mal(fetcher) }
+    this.services = { anilist: SERVICES.anilist(fetcher), mal: SERVICES.mal(fetcher), mangabaka: SERVICES.mangabaka(fetcher) }
   }
 
   private stored(service: TrackerService): Stored {
@@ -45,11 +55,12 @@ export class Accounts {
 
   private async token(service: TrackerService): Promise<string> {
     const { tokens, clientId } = this.stored(service)
-    if (!tokens || !clientId) throw new Error(t('Account not connected (Settings → Tracking).'))
+    if (!tokens) throw new Error(t('Account not connected (Settings → Tracking).'))
     let open: Tokens = JSON.parse(tokens.sealed ? safeStorage.decryptString(Buffer.from(tokens.value, 'base64')) : tokens.value)
     if (open.expiresAt < Date.now() + 60_000) {
-      open = await this.services[service].refresh(clientId, open)
-      this.save(service, { tokens: this.seal(open) })
+      // Sans identifiant, la seule connexion possible était un jeton personnel, qui ne se renouvelle pas
+      if (!clientId) throw new Error(t('Session expired: sign in to the account again.'))
+      open = await this.refreshing(service, clientId, open)
     }
     return open.access
   }
@@ -57,11 +68,47 @@ export class Accounts {
   list(): TrackerAccount[] {
     return NAMES.map((service) => {
       const { clientId, user, tokens } = this.stored(service)
-      return { service, builtIn: !!BUILT_IN[service], clientId: clientId ?? '', user: tokens ? (user ?? null) : null, redirectUri: REDIRECT_URI }
+      return {
+        service,
+        builtIn: !!BUILT_IN[service],
+        personalToken: PERSONAL_TOKEN.includes(service),
+        clientId: clientId ?? '',
+        user: tokens ? (user ?? null) : null,
+        redirectUri: REDIRECT_URI,
+      }
     })
   }
 
-  async login(service: TrackerService, clientId: string): Promise<TrackerAccount> {
+  /** Un seul renouvellement à la fois : MangaBaka retire l'ancien jeton dès qu'on s'en sert, un second envoi déconnecterait tout. */
+  private readonly renewals = new Map<TrackerService, Promise<Tokens>>()
+
+  private refreshing(service: TrackerService, clientId: string, open: Tokens): Promise<Tokens> {
+    let pending = this.renewals.get(service)
+    if (!pending) {
+      pending = this.services[service]
+        .refresh(clientId, open)
+        .then((fresh) => {
+          this.save(service, { tokens: this.seal(fresh) })
+          return fresh
+        })
+        .finally(() => this.renewals.delete(service))
+      this.renewals.set(service, pending)
+    }
+    return pending
+  }
+
+  async login(service: TrackerService, secret: string): Promise<TrackerAccount> {
+    // Un jeton personnel colle directement : pas de fenêtre, pas d'application à créer
+    if (PERSONAL_TOKEN.includes(service) && isPersonalToken(secret)) {
+      const access = secret.trim()
+      // Un jeton refusé à la connexion n'est pas une session expirée
+      const user = await this.services[service].user(access).catch((error: Error & { status?: number }) => {
+        throw error.status === 401 || error.status === 403 ? new Error(t('This token is not valid.')) : error
+      })
+      this.save(service, { tokens: this.seal({ access, expiresAt: Date.now() + PERSONAL_TOKEN_LIFE }), user, clientId: undefined })
+      return this.list().find((a) => a.service === service)!
+    }
+    const clientId = secret
     const id = BUILT_IN[service] || clientId.trim()
     if (!id) throw new Error(t('Enter the client ID first.'))
     this.save(service, { clientId: id })

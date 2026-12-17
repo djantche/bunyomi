@@ -28,6 +28,10 @@ export interface ImageData {
   mime: string
 }
 
+/** Les images des sources de romans (plugins) ne passent pas par le moteur Java : l'application les demande elle-même. */
+let pluginImages: ((source: string, url: string | null) => Promise<ImageData>) | null = null
+export const setPluginImageLoader = (loader: typeof pluginImages): void => void (pluginImages = loader)
+
 /** Lit l'image désignée par une URL kimg://. Les chemins locaux doivent passer [allowed]. */
 export async function loadImage(
   src: string,
@@ -40,7 +44,7 @@ export async function loadImage(
   if (kind === 'remote') {
     // Jaquettes des services de suivi : seuls leurs serveurs d'images sont joignables
     const target = new URL(q.get('u') ?? '')
-    if (target.protocol !== 'https:' || !/(^|\.)(anilist\.co|myanimelist\.net)$/.test(target.hostname)) throw new Error(t('Address not allowed'))
+    if (target.protocol !== 'https:' || !/(^|\.)(anilist\.co|myanimelist\.net|mangabaka\.(org|dev))$/.test(target.hostname)) throw new Error(t('Address not allowed'))
     const response = await net.fetch(target.href)
     if (!response.ok) throw new Error(t('Image: error {status}', { status: response.status }))
     const data = Buffer.from(await response.arrayBuffer())
@@ -52,6 +56,7 @@ export async function loadImage(
     const data = kind === 'zip' ? await readZipEntry(file, q.get('e') ?? '') : await readFile(file)
     return { data, mime: mimeOf(data) }
   }
+  if (pluginImages && (q.get('s') ?? '').startsWith('plugin:')) return pluginImages(q.get('s')!, kind === 'favicon' ? null : q.get('u'))
   const result =
     kind === 'favicon'
       ? await engine.call<{ file: string; mime: string }>('favicon', { source: q.get('s') })

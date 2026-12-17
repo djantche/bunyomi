@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Tracking
+- MangaBaka next to AniList and MyAnimeList: link a manga or a novel, status, score and progress follow your reading. Sign in with a personal access token, or with your account when the app ships its own identifier
+
+### Novels
+- Light novels get a space of their own next to manga: sources from LNReader plugins, installed and updated from the app, and a reader with four themes, fonts, text size, spacing and width, notes opened in place, a dictionary and chapter translation
+- A clearer chapter list: big numbers, titles without the repeated “Chapter N”, reading progress of the current chapter, read chapters dimmed, a counter and a button to jump to where you stopped
+- Long novels are split in collapsible groups of 50 chapters
+- Download novel chapters to read them offline, illustrations included
+- Import your EPUB and PDF books: chapters come from the table of contents, the bookmarks or the chapter titles printed on the pages, with the cover, illustrations and footnotes of EPUB files. PDF files need real text: scanned pages cannot be read
+- Books protected by DRM (Adobe, Readium LCP, Apple) and password-protected PDF files are refused with a clear message, instead of showing unreadable text
+- Novels from LNReader plugins no longer move to the manga space once the source catalogue has loaded
+
+### New name
+- Kotatsu Desktop is now Bunyomi. Your library and settings are moved automatically on first launch; downloads and backups stay where they are
+- Backups made under the old name still count when old ones are cleaned up
+
 ## 0.4.0 — 2026-12-10
 
 ### Smaller downloads

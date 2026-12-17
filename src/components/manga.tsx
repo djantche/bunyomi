@@ -216,7 +216,7 @@ function useCardMenu(extra?: CollectionProps['menu']) {
               { label: t('Favourites…'), icon: 'heart', onSelect: () => setFavourite(open.manga.id) },
               { label: t('Mark as read'), icon: 'check', onSelect: () => run(() => call('history.markRead', open.manga.id)) },
               { label: t('Rename…'), icon: 'edit', onSelect: () => setRenaming(open.manga) },
-              ...(open.manga.source !== 'LOCAL'
+              ...(open.manga.source !== 'LOCAL' && !open.manga.source.startsWith('plugin:')
                 ? [{ label: t('Download…'), icon: 'download' as const, onSelect: () => setDownloading(open.manga.id) }]
                 : []),
               ...(open.manga.publicUrl

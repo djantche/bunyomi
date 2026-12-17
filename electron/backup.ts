@@ -7,18 +7,19 @@ import { ZipFile } from 'yazl'
 import type { Database } from './db'
 import { toHistory } from './db'
 import {
-  isLong, long, mangaFromBackup, mangaToBackup, parseBackupJson, settingsFromAndroid, statsByDay, stringifyBackupJson,
+  expiredBackups, isLong, long, mangaFromBackup, mangaToBackup, parseBackupJson, settingsFromAndroid, statsByDay, stringifyBackupJson,
 } from './backup-format'
 import type { ImportSummary } from '../shared/types'
 import { t } from '../shared/i18n.ts'
 
-const FILE_PREFIX = 'kotatsu_desktop_'
+const FILE_PREFIX = 'bunyomi_'
 
 export async function exportBackup(db: Database, file: string): Promise<void> {
   // Les mangas locaux n'ont pas de sens sur un autre appareil
   const manga = (id: string) => {
     const found = db.manga(id)
-    return found && found.source !== 'LOCAL' && isLong(id) ? found : null
+    // Le format de l'application Android ne connaît pas les romans
+    return found && found.source !== 'LOCAL' && isLong(id) && db.kind(id) === 'manga' ? found : null
   }
 
   const history = db.all('SELECT * FROM history').flatMap((row) => {
@@ -40,7 +41,7 @@ export async function exportBackup(db: Database, file: string): Promise<void> {
     ]
   })
 
-  const categories = db.categories().map((c) => ({
+  const categories = db.categories().filter((c) => c.kind === 'manga').map((c) => ({
     category_id: c.id,
     created_at: c.createdAt,
     sort_key: c.sortKey,
@@ -269,10 +270,7 @@ export async function periodicBackup(db: Database): Promise<void> {
   await exportBackup(db, path.join(s.periodicBackupDir, backupFileName()))
   db.updateSettings({ lastBackupAt: Date.now() })
   if (s.periodicBackupKeep > 0) {
-    const old = (await readdir(s.periodicBackupDir))
-      .filter((n) => n.startsWith(FILE_PREFIX) && n.endsWith('.bk.zip'))
-      .sort()
-      .slice(0, -s.periodicBackupKeep)
+    const old = expiredBackups(await readdir(s.periodicBackupDir), s.periodicBackupKeep)
     for (const name of old) await rm(path.join(s.periodicBackupDir, name), { force: true })
   }
 }

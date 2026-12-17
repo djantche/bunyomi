@@ -22,6 +22,10 @@ function activity(job: DownloadJob): string {
       return job.pagesTotal ? t('Page {done} of {total}', { done: job.pagesDone, total: job.pagesTotal }) : t('Getting the list of pages…')
     case 'packing':
       return t('Creating the archive…')
+    case 'text':
+      return t('Getting the text…')
+    case 'pictures':
+      return t('Image {done} of {total}', { done: job.pagesDone, total: job.pagesTotal })
     case 'retrying':
       return t('New attempt {detail}', { detail: job.retry ?? '' })
     default:

@@ -11,7 +11,7 @@ interface Bridge {
 
 declare global {
   interface Window {
-    kotatsu?: Bridge
+    bunyomi?: Bridge
   }
 }
 
@@ -22,8 +22,8 @@ export class ApiError extends Error {
 }
 
 export async function call<M extends ApiMethod>(method: M, ...args: Parameters<Api[M]>): Promise<ReturnType<Api[M]>> {
-  if (!window.kotatsu) throw new ApiError({ type: 'error', message: t('Open the app with Electron.') })
-  const response = await window.kotatsu.invoke(method, args)
+  if (!window.bunyomi) throw new ApiError({ type: 'error', message: t('Open the app with Electron.') })
+  const response = await window.bunyomi.invoke(method, args)
   if (!response.ok) throw new ApiError(response.error)
   return response.value as ReturnType<Api[M]>
 }
@@ -34,7 +34,7 @@ export const toAppError = (error: unknown): AppError =>
 export function useEvent(event: AppEvent, listener: (payload: any) => void): void {
   const latest = useRef(listener)
   latest.current = listener
-  useEffect(() => window.kotatsu?.on((name, payload) => name === event && latest.current(payload)), [event])
+  useEffect(() => window.bunyomi?.on((name, payload) => name === event && latest.current(payload)), [event])
 }
 
 export interface Query<T> {
@@ -45,7 +45,7 @@ export interface Query<T> {
   setData: (value: T) => void
 }
 
-const REFRESH = 'kotatsu:refresh'
+const REFRESH = 'bunyomi:refresh'
 /** Recharge toutes les données affichées. */
 export const refreshQueries = () => window.dispatchEvent(new Event(REFRESH))
 
@@ -84,7 +84,7 @@ export function useQuery<T>(load: () => Promise<T>, deps: unknown[], events: App
   const eventKey = events.join()
   useEffect(() => {
     if (!eventKey) return
-    return window.kotatsu?.on((name) => eventKey.split(',').includes(name) && reload())
+    return window.bunyomi?.on((name) => eventKey.split(',').includes(name) && reload())
   }, [eventKey, reload])
 
   const setData = useCallback((data: T) => setState({ data, error: null, loading: false }), [])

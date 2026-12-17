@@ -26,5 +26,5 @@ for (;;) {
     await new Promise((resolve) => setTimeout(resolve, 300))
   }
 }
-electron = run('npx', ['electron', '.'], { KOTATSU_DEV_URL: url })
+electron = run('npx', ['electron', '.'], { BUNYOMI_DEV_URL: url })
 electron.on('exit', stop)

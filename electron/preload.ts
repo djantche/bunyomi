@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-contextBridge.exposeInMainWorld('kotatsu', {
+contextBridge.exposeInMainWorld('bunyomi', {
   invoke: (method: string, args: unknown[]) => ipcRenderer.invoke('api', method, args),
   on: (listener: (event: string, payload: unknown) => void) => {
     const handler = (_: unknown, event: string, payload: unknown) => listener(event, payload)

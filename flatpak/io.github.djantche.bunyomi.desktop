@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Bunyomi
+GenericName=Manga and Novel Reader
+GenericName[fr]=Lecteur de mangas et de romans
+Comment=Read manga, manhwa, webtoons and light novels
+Comment[fr]=Lire des mangas, manhwas, webtoons et light novels
+Exec=bunyomi
+Icon=io.github.djantche.bunyomi
+Terminal=false
+StartupNotify=true
+Categories=Graphics;Viewer;
+Keywords=manga;manhwa;webtoon;comic;cbz;cbr;reader;novel;lightnovel;

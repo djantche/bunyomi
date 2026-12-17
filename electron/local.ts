@@ -1,11 +1,11 @@
 // Mangas présents sur le disque : archives CBZ/ZIP importées, dossiers d'images et téléchargements.
-import { createHash } from 'node:crypto'
 import { open, readdir, readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import StreamZip from 'node-stream-zip'
 import type { Chapter, ImportCandidate, ImportSkipped, Manga, ReaderPage } from '../shared/types'
-import { mangaFromIndex } from './backup-format'
-import { cleanTitle } from './names'
+import { mangaFromIndex } from './backup-format.ts'
+import { BOOK, scanBook } from './books.ts'
+import { cleanTitle, localId } from './names.ts'
 import { t } from '../shared/i18n.ts'
 import { readingOrder } from '../shared/chapters.ts'
 
@@ -67,7 +67,7 @@ export async function localPages(chapterUrl: string, pattern: string | null = nu
   return sources.map((src, i) => ({ id: String(i), url: src, src }))
 }
 
-export const localId = (target: string) => 'L' + createHash('sha1').update(target).digest('hex').slice(0, 20)
+export { localId }
 
 function chapter(url: string, title: string, number: number, date: number): Chapter {
   return {
@@ -86,6 +86,8 @@ const baseName = (target: string) => path.basename(target).replace(ARCHIVE, '')
 
 /** Décrit un chemin comme un manga, ou null s'il ne contient aucune image. */
 export async function scanLocal(target: string): Promise<Manga | null> {
+  // Un EPUB ou un PDF est un livre à lire, pas des pages
+  if (BOOK.test(target)) return scanBook(target)
   const info = await stat(target)
   const chapters: Chapter[] = []
   let cover: string | null = null
@@ -242,6 +244,15 @@ export async function discover(root: string, depth = 0, out: Discovery = { candi
     return out
   }
 
+  // Les livres (EPUB, PDF) sont chacun un roman, où qu'ils soient rangés
+  for (const entry of entries) {
+    if (!entry.isFile() || !BOOK.test(entry.name)) continue
+    const file = path.join(root, entry.name)
+    const book = await scanBook(file).catch((error: Error) => error)
+    if (book instanceof Error || !book) out.skipped.push({ path: file, reason: book instanceof Error ? book.message : t('Nothing to read in this file') })
+    else out.candidates.push({ path: file, title: book.title, kind: 'book', chapters: book.chapters!.length, bytes: (await stat(file)).size, already: false })
+  }
+
   const archives: { path: string; bytes: number }[] = []
   for (const entry of entries) {
     if (!entry.isFile() || !ARCHIVE.test(entry.name)) continue
@@ -263,6 +274,11 @@ export async function discover(root: string, depth = 0, out: Discovery = { candi
   if (!otherDirs.length) {
     const parts = archives.length + imageDirs.length
     if (!parts && !images.length) return out
+    // Un dossier qui ne range que des livres n'est pas une série de volumes
+    if (!images.length && !imageDirs.length && archives.length && out.candidates.some((c) => c.kind === 'book' && path.dirname(c.path) === root)) {
+      for (const archive of archives) out.candidates.push({ path: archive.path, title: cleanTitle(baseName(archive.path)), kind: 'volume', chapters: 1, bytes: archive.bytes, already: false })
+      return out
+    }
     out.candidates.push({
       path: root,
       title: cleanTitle(path.basename(root)),
@@ -307,7 +323,7 @@ export async function scanDirectory(dir: string): Promise<Manga[]> {
   const found: Manga[] = []
   for (const entry of entries) {
     if (entry.name.startsWith('.')) continue
-    if (!entry.isDirectory() && !ARCHIVE.test(entry.name)) continue
+    if (!entry.isDirectory() && !ARCHIVE.test(entry.name) && !BOOK.test(entry.name)) continue
     // Les téléchargements Kotatsu sont rattachés à leur source, pas traités comme des fichiers anonymes
     if (await readIndexed(path.join(dir, entry.name))) continue
     const manga = await scanLocal(path.join(dir, entry.name)).catch(() => null)

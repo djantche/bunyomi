@@ -1,11 +1,11 @@
 @import 'tailwindcss';
 
 /*
- * Identité : neutres légèrement froids, un seul accent violet (celui de l'icône), grands rayons, de l'air.
+ * Identité : neutres légèrement froids, un seul accent vermillon (celui de l'icône), grands rayons, de l'air.
  * Le thème suit prefers-color-scheme, qu'Electron force selon le réglage choisi.
  */
 :root {
-  --accent: #6d5cf0;
+  --accent: #d6432a;
   --frame: #eeeef3;
   --surface: #ffffff;
   --raised: #ffffff;
@@ -222,174 +222,6 @@ img {
   }
 }
 
-/* ---- Ouverture d'un manga : un livre qui s'ouvre, puis des pages de BD qui tournent ---- */
-.loader-stage {
-  perspective: 1100px;
-}
-
-.loader-book {
-  position: relative;
-  width: 132px;
-  height: 196px;
-  transform-style: preserve-3d;
-  /* Le livre se recentre à mesure que la couverture s'ouvre vers la gauche */
-  animation: loader-center 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.15s both;
-}
-
-@keyframes loader-center {
-  from {
-    transform: rotateX(8deg) translateX(0);
-  }
-  to {
-    transform: rotateX(8deg) translateX(66px);
-  }
-}
-
-.loader-glow {
-  position: absolute;
-  inset: -40px -110px;
-  border-radius: 9999px;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 45%, transparent), transparent);
-  filter: blur(18px);
-  animation: loader-glow 2.4s ease-in-out infinite;
-  transform: translateZ(-40px);
-}
-
-@keyframes loader-glow {
-  50% {
-    opacity: 0.55;
-    transform: translateZ(-40px) scale(0.92);
-  }
-}
-
-.loader-sheet {
-  --loader-panel: color-mix(in srgb, var(--ink) 11%, var(--raised));
-  position: absolute;
-  inset: 0;
-  border-radius: 4px 10px 10px 4px;
-  transform-origin: left center;
-  transform-style: preserve-3d;
-}
-
-/* Une page de manga : des cases, et l'ombre du pli vers la reliure */
-.loader-panels {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  backface-visibility: hidden;
-  background:
-    linear-gradient(to right, rgb(0 0 0 / 0.14), transparent 14%),
-    linear-gradient(var(--loader-panel) 0 0) 10px 10px / calc(100% - 20px) 34% no-repeat,
-    linear-gradient(var(--loader-panel) 0 0) 10px calc(34% + 18px) / calc(45% - 12px) 30% no-repeat,
-    linear-gradient(var(--loader-panel) 0 0) calc(45% + 4px) calc(34% + 18px) / calc(55% - 14px) 30% no-repeat,
-    linear-gradient(var(--loader-panel) 0 0) 10px calc(64% + 26px) / calc(100% - 20px) calc(36% - 36px) no-repeat,
-    var(--raised);
-  box-shadow: 0 10px 30px -12px rgb(0 0 0 / 0.45);
-}
-
-.loader-panels.back {
-  transform: rotateY(180deg);
-  background:
-    linear-gradient(to left, rgb(0 0 0 / 0.14), transparent 14%),
-    linear-gradient(var(--loader-panel) 0 0) 10px 10px / calc(55% - 14px) 46% no-repeat,
-    linear-gradient(var(--loader-panel) 0 0) calc(55% + 2px) 10px / calc(45% - 12px) 46% no-repeat,
-    linear-gradient(var(--loader-panel) 0 0) 10px calc(46% + 18px) / calc(100% - 20px) calc(54% - 28px) no-repeat,
-    var(--raised);
-}
-
-.loader-page {
-  animation: loader-turn 1.5s cubic-bezier(0.45, 0, 0.25, 1) infinite;
-  animation-delay: calc(0.95s + var(--i) * 0.5s);
-}
-
-@keyframes loader-turn {
-  0%,
-  8% {
-    transform: rotateY(0deg);
-  }
-  70%,
-  100% {
-    transform: rotateY(-178deg);
-  }
-}
-
-.loader-cover {
-  animation: loader-open 0.9s cubic-bezier(0.6, 0, 0.2, 1) 0.15s both;
-  z-index: 2;
-}
-
-@keyframes loader-open {
-  to {
-    transform: rotateY(-176deg);
-  }
-}
-
-.loader-cover > .front,
-.loader-cover > .inside {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  backface-visibility: hidden;
-}
-
-.loader-cover > .front {
-  box-shadow: 0 18px 40px -14px rgb(0 0 0 / 0.55);
-}
-
-.loader-cover > .inside {
-  transform: rotateY(180deg);
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 70%, #000), var(--accent));
-}
-
-.loader-progress {
-  animation: loader-fill 1.6s cubic-bezier(0.3, 0, 0.2, 1) both;
-}
-
-@keyframes loader-fill {
-  from {
-    transform: scaleX(0.04);
-  }
-}
-
-/* La source tarde : la barre pleine laisse passer un reflet */
-.loader-shimmer {
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.55), transparent) no-repeat;
-  background-size: 40% 100%;
-  animation: loader-shimmer 1.2s ease-in-out 1.6s infinite;
-  background-position: -60% 0;
-}
-
-@keyframes loader-shimmer {
-  to {
-    background-position: 160% 0;
-  }
-}
-
-.loader-leave {
-  animation: loader-leave 0.28s ease-in both;
-}
-
-@keyframes loader-leave {
-  to {
-    opacity: 0;
-    transform: scale(0.96);
-    filter: blur(4px);
-  }
-}
-
-/* La fiche arrive après le livre : la couverture en premier, comme s'il venait de se refermer */
-.manga-enter {
-  animation: manga-enter 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-}
-
-@keyframes manga-enter {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.985);
-  }
-}
-
 /* Lancement : mur de couvertures incliné, aurore à la couleur d'accent, nom écrit lettre à lettre */
 .splash-wall {
   position: absolute;
@@ -441,7 +273,7 @@ img {
   inset: -30%;
   background:
     radial-gradient(40% 35% at 30% 35%, color-mix(in srgb, var(--accent) 55%, transparent), transparent 70%),
-    radial-gradient(35% 30% at 72% 65%, color-mix(in srgb, var(--accent) 35%, #ec4899 20%), transparent 70%);
+    radial-gradient(35% 30% at 72% 65%, color-mix(in srgb, var(--accent) 35%, #f5a524 25%), transparent 70%);
   filter: blur(60px);
   opacity: 0.55;
   mix-blend-mode: plus-lighter;

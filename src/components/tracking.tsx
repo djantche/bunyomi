@@ -1,6 +1,6 @@
 'use client'
 
-// Suivi de lecture AniList et MyAnimeList : comptes (réglages) et lien d'un manga (fiche).
+// Suivi de lecture AniList, MyAnimeList et MangaBaka : comptes (réglages) et lien d'un manga (fiche).
 import { useEffect, useState } from 'react'
 import type { TrackerAccount, TrackerEntry, TrackerLink, TrackerResult, TrackerService, TrackerStatus } from '../../shared/types'
 import { call, toAppError, useQuery } from '@/lib/api'
@@ -21,6 +21,8 @@ export const TRACKERS: Record<TrackerService, { name: string; register: string; 
     register: 'https://myanimelist.net/apiconfig',
     steps: 'Create an identifier (“Create ID”), choose the type “other” and paste the redirect address into “App Redirect URL”.',
   },
+  // Un jeton personnel suffit : l'application OAuth n'est utile que si l'identifiant est fourni avec l'application
+  mangabaka: { name: 'MangaBaka', register: 'https://mangabaka.org/developers/guides/authenticate-with-a-token', steps: '' },
 }
 
 const STATUSES: { value: TrackerStatus; label: string }[] = [
@@ -36,14 +38,15 @@ export function AccountCard({ account, reload }: { account: TrackerAccount; relo
   const run = useAction()
   const confirm = useConfirm()
   const [clientId, setClientId] = useState(account.clientId)
+  const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const info = TRACKERS[account.service]
 
-  const login = () =>
+  const login = (secret = clientId) =>
     run(async () => {
       setBusy(true)
       try {
-        await call('tracking.login', account.service, clientId)
+        await call('tracking.login', account.service, secret)
       } finally {
         setBusy(false)
         reload()
@@ -70,34 +73,61 @@ export function AccountCard({ account, reload }: { account: TrackerAccount; relo
             {t('Disconnect')}
           </Button>
         </div>
-      ) : account.builtIn ? (
-        <Button variant="primary" className="mt-3" disabled={busy} onClick={login}>
-          {busy ? t('Signing in…') : t('Sign in')}
-        </Button>
       ) : (
         <>
-          <p className="mt-1 text-xs text-muted">{tx(info.steps)}{' '}{t('Then copy the client identifier (“Client ID”) here.')}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button small icon="external" onClick={() => run(() => call('app.openExternal', info.register))}>
-              {t('Open the creation page')}
-            </Button>
-            <Button small icon="link" onClick={() => run(() => call('app.copy', account.redirectUri), t('Address copied'))}>
-              {t('Copy the redirect address')}
-            </Button>
-            <code className="selectable text-xs break-all text-muted">{account.redirectUri}</code>
-          </div>
-          <form
-            className="mt-3 flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (clientId.trim() && !busy) login()
-            }}
-          >
-            <Input className="min-w-52 flex-1" placeholder={t('Client ID')} value={clientId} onChange={(e) => setClientId(e.target.value)} />
-            <Button type="submit" variant="primary" disabled={!clientId.trim() || busy}>
+          {account.builtIn && (
+            <Button variant="primary" className="mt-3" disabled={busy} onClick={() => login()}>
               {busy ? t('Signing in…') : t('Sign in')}
             </Button>
-          </form>
+          )}
+          {account.personalToken && (
+            <>
+              <p className="mt-3 text-xs text-muted">
+                {account.builtIn ? t('Or use a personal access token.') : t('Create a personal access token in the developer settings of your account, then paste it here.')}
+              </p>
+              <form
+                className="mt-2 flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (token.trim() && !busy) login(token.trim())
+                }}
+              >
+                <Button small icon="external" onClick={() => run(() => call('app.openExternal', info.register))}>
+                  {t('Open the instructions')}
+                </Button>
+                <Input type="password" className="min-w-52 flex-1" placeholder={t('Personal access token (mb-…)')} value={token} onChange={(e) => setToken(e.target.value)} />
+                <Button type="submit" variant={account.builtIn ? 'soft' : 'primary'} disabled={!token.trim() || busy}>
+                  {busy ? t('Signing in…') : t('Sign in')}
+                </Button>
+              </form>
+            </>
+          )}
+          {!account.builtIn && !account.personalToken && (
+            <>
+              <p className="mt-1 text-xs text-muted">{tx(info.steps)}{' '}{t('Then copy the client identifier (“Client ID”) here.')}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button small icon="external" onClick={() => run(() => call('app.openExternal', info.register))}>
+                  {t('Open the creation page')}
+                </Button>
+                <Button small icon="link" onClick={() => run(() => call('app.copy', account.redirectUri), t('Address copied'))}>
+                  {t('Copy the redirect address')}
+                </Button>
+                <code className="selectable text-xs break-all text-muted">{account.redirectUri}</code>
+              </div>
+              <form
+                className="mt-3 flex flex-wrap gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (clientId.trim() && !busy) login()
+                }}
+              >
+                <Input className="min-w-52 flex-1" placeholder={t('Client ID')} value={clientId} onChange={(e) => setClientId(e.target.value)} />
+                <Button type="submit" variant="primary" disabled={!clientId.trim() || busy}>
+                  {busy ? t('Signing in…') : t('Sign in')}
+                </Button>
+              </form>
+            </>
+          )}
         </>
       )}
     </section>
@@ -281,7 +311,7 @@ export function TrackingDialog({ mangaId, title, onClose, onSettings }: { mangaI
         <Spinner />
       ) : !service ? (
         <div className="flex flex-col items-start gap-3">
-          <p className="text-muted">{t('Connect your AniList or MyAnimeList account to track this manga: finished chapters will be reported automatically.')}</p>
+          <p className="text-muted">{t('Connect your AniList, MyAnimeList or MangaBaka account to track this manga: finished chapters will be reported automatically.')}</p>
           <Button variant="primary" onClick={onSettings}>
             {t('Connect an account')}
           </Button>

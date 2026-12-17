@@ -336,3 +336,14 @@ export function isCovered(c: Coverage, f: ChapterFacts): boolean | null {
   if (f.volume !== null && c.volume !== null) return f.volume <= c.volume
   return c.volume !== null ? null : false
 }
+
+/**
+ * Le titre d'un chapitre de roman sans le « Chapitre 12 - » du début quand ce numéro est celui qu'on affiche déjà à côté.
+ * Un titre qui n'est que ce préfixe reste tel quel.
+ */
+export function novelTitle(title: string, label: string): string {
+  const number = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const prefix = new RegExp(`^\\s*(?:chapitre|chapter|chap\\.?|ch\\.?|cap[ií]tulo|capitolo|kapitel|episode|épisode|ep\\.?)\\s*#?\\s*${number}(?![\\d.])\\s*(?:[-:–—.|]+\\s*)?`, 'i')
+  const rest = title.replace(prefix, '').trim()
+  return rest && rest !== title.trim() ? rest : title
+}

@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
-import type { MangaItem, Source } from '../../../shared/types'
+import type { Kind, MangaItem, Source } from '../../../shared/types'
 import { Cover } from '@/components/manga'
 import { SourceIcon } from '@/components/source'
 import { useAction, useSettings, useToast } from '@/components/shell'
@@ -11,6 +11,7 @@ import { Button, Chip, Disclosure, Empty, Input, Page, Spinner } from '@/compone
 import { call, toAppError } from '@/lib/api'
 import { mangaHref, sourceHref } from '@/lib/format'
 import { t } from '../../../shared/i18n'
+import { sourceInSpace, spaceOf } from '../../../shared/space'
 
 interface Row {
   source: Source
@@ -19,17 +20,18 @@ interface Row {
 }
 
 // Conservé d'une visite à l'autre : revenir d'une fiche ne relance pas la recherche
-let cache: { query: string; rows: Row[] } = { query: '', rows: [] }
+let cache: { query: string; space: Kind | null; rows: Row[] } = { query: '', space: null, rows: [] }
 
 export default function SearchPage() {
   const router = useRouter()
   const params = useSearchParams()
   const query = params.get('q') ?? ''
   const { settings } = useSettings()
+  const space = spaceOf(settings)
   const run = useAction()
   const toast = useToast()
   const [text, setText] = useState(query)
-  const [rows, setRows] = useState<Row[]>(cache.query === query ? cache.rows : [])
+  const [rows, setRows] = useState<Row[]>(cache.query === query && cache.space === space ? cache.rows : [])
   const [history, setHistory] = useState<string[]>([])
   const [noSources, setNoSources] = useState(false)
   const generation = useRef(0)
@@ -42,18 +44,19 @@ export default function SearchPage() {
     setText(query)
     const current = ++generation.current
     if (!query) return setRows([])
-    if (cache.query === query && cache.rows.length && cache.rows.every((r) => r.items || r.error)) return setRows(cache.rows)
+    if (cache.query === query && cache.space === space && cache.rows.length && cache.rows.every((r) => r.items || r.error)) return setRows(cache.rows)
     run(async () => {
       const sources = (await call('sources.list'))
         .filter((s) => (s.enabled || s.pinned) && !s.isBroken)
         .filter((s) => !(settings.disableNsfw && s.contentType === 'HENTAI'))
+        .filter((s) => sourceInSpace(s.contentType, space))
         .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.usedAt - a.usedAt)
       setNoSources(sources.length === 0)
       let next: Row[] = sources.map((source) => ({ source }))
       const publish = (name: string, patch: Partial<Row>) => {
         next = next.map((r) => (r.source.name === name ? { ...r, ...patch } : r))
         if (generation.current !== current) return
-        cache = { query, rows: next }
+        cache = { query, space, rows: next }
         setRows(next)
       }
       setRows(next)
@@ -74,7 +77,7 @@ export default function SearchPage() {
     return () => {
       generation.current++
     }
-  }, [query])
+  }, [query, space])
 
   const submit = (value: string) => {
     const q = value.trim()

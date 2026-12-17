@@ -39,8 +39,12 @@ export interface Manga {
   chapters?: Chapter[]
 }
 
+/** Ce qu'on lit : des mangas (images), ou des romans (texte). La bibliothèque peut garder les deux à part. */
+export type Kind = 'manga' | 'novel'
+
 /** Un manga tel qu'affiché dans une liste, avec l'état de la bibliothèque. */
 export interface MangaItem extends Manga {
+  kind: Kind
   /** 0..1, ou -1 si jamais lu */
   percent: number
   favourite: boolean
@@ -137,6 +141,8 @@ export interface HistoryItem {
 export interface Category {
   id: number
   title: string
+  /** L'espace où la catégorie est proposée quand mangas et romans sont séparés */
+  kind: Kind
   sortKey: number
   createdAt: number
   track: boolean
@@ -182,6 +188,12 @@ export interface Details {
   edited: boolean
 }
 
+export interface NovelChapter {
+  html: string
+  /** Lu depuis une copie sur le disque plutôt que sur le site */
+  offline: boolean
+}
+
 export interface ReaderPage {
   id: string
   url: string
@@ -191,7 +203,8 @@ export interface ReaderPage {
 export type DownloadStatus = 'queued' | 'running' | 'paused' | 'done' | 'error'
 
 /** Ce que fait le téléchargement en cours : demander la liste des pages, les recevoir, ranger l'archive ou réessayer. */
-export type DownloadPhase = 'listing' | 'images' | 'packing' | 'retrying'
+/** `text` et `pictures` : le texte d'un chapitre de roman, puis ses illustrations */
+export type DownloadPhase = 'listing' | 'images' | 'packing' | 'retrying' | 'text' | 'pictures'
 
 export interface DownloadJob {
   id: number
@@ -307,6 +320,7 @@ export interface Stats {
   manga: StatsEntry[]
 }
 
+export type NovelTheme = 'dark' | 'light' | 'sepia' | 'black'
 export type ReaderMode = 'standard' | 'reversed' | 'vertical' | 'webtoon'
 export type ScaleMode = 'fit-center' | 'fit-width' | 'fit-height' | 'original'
 export type TapAction = 'prev' | 'next' | 'menu' | 'none'
@@ -335,6 +349,10 @@ export interface Settings {
   chapterNames: ChapterNames
   /** La simplification des noms a déjà été proposée */
   chapterNamesAsked: boolean
+  /** Mangas et romans chacun dans son espace (bibliothèque, mises à jour, statistiques, sources) */
+  separateNovels: boolean
+  /** L'espace affiché quand ils sont séparés */
+  space: Kind
   /** En grille, la première page des chapitres en ligne est demandée à la source */
   onlineChapterCovers: boolean
   /** La barre du haut du lecteur ne se masque jamais */
@@ -350,6 +368,15 @@ export interface Settings {
   disableNsfw: boolean
   incognitoNsfw: boolean
   autoMirror: boolean
+
+  /** Lecteur de romans */
+  novelTheme: NovelTheme
+  novelTextSize: number
+  novelLineHeight: number
+  /** Largeur du texte, en caractères environ */
+  novelWidth: number
+  novelAlign: 'left' | 'justify'
+  novelFont: 'serif' | 'sans' | 'mono'
 
   readerMode: ReaderMode
   doublePage: boolean
@@ -435,11 +462,13 @@ export const DEFAULT_SETTINGS: Settings = {
   autoUpdate: true,
   theme: 'system',
   amoled: false,
-  accent: '#6d5cf0',
+  accent: '#d6432a',
   listMode: 'grid',
   chapterView: 'list',
   chapterNames: 'original',
   chapterNamesAsked: false,
+  separateNovels: true,
+  space: 'manga',
   onlineChapterCovers: true,
   pinReaderBar: false,
   gridSize: 160,
@@ -453,6 +482,13 @@ export const DEFAULT_SETTINGS: Settings = {
   disableNsfw: false,
   incognitoNsfw: false,
   autoMirror: true,
+
+  novelTheme: 'dark',
+  novelTextSize: 18,
+  novelLineHeight: 1.7,
+  novelWidth: 72,
+  novelAlign: 'left',
+  novelFont: 'serif',
 
   readerMode: 'standard',
   doublePage: false,
@@ -605,6 +641,50 @@ export interface ModelOption {
   label: string
 }
 
+/** Une partie du texte d'un chapitre de roman à traduire : tous les paragraphes pour le contexte, ceux de from à to (exclu) à rendre */
+export interface TextRequest {
+  mangaId: string
+  chapterId: string
+  paragraphs: string[]
+  from: number
+  to: number
+}
+
+export interface TextTranslation {
+  language: string
+  model: string
+  /** La traduction des paragraphes from..to de la demande, dans l'ordre */
+  items: string[]
+}
+
+/** Un mot ou un passage choisi dans le texte, avec ce qui l'entoure */
+export interface ExplainRequest {
+  mangaId: string
+  chapterId: string
+  selection: string
+  paragraph: string
+  before: string
+  after: string
+}
+
+export interface Explanation {
+  /** La traduction du passage, d'après son contexte */
+  translation: string
+  /** Vrai quand le passage est un mot (ou une locution) : le reste décrit alors le mot */
+  word: boolean
+  lemma: string | null
+  partOfSpeech: string | null
+  /** Le sens du mot dans cette phrase précisément */
+  meaning: string | null
+  note: string | null
+}
+
+export interface DictionarySense {
+  partOfSpeech: string
+  language: string
+  meanings: string[]
+}
+
 export interface PageRequest {
   mangaId: string
   chapterId: string
@@ -646,8 +726,8 @@ export interface AppInfo {
 export interface ImportCandidate {
   path: string
   title: string
-  /** `kotatsu` : téléchargement de l'application Android, rattaché à sa source */
-  kind: 'kotatsu' | 'series' | 'volume'
+  /** `kotatsu` : téléchargement de l'application Android, rattaché à sa source ; `book` : un EPUB ou un PDF, lu comme un roman */
+  kind: 'kotatsu' | 'series' | 'volume' | 'book'
   chapters: number
   bytes: number
   /** Déjà présent dans la bibliothèque */
@@ -684,7 +764,7 @@ export interface SyncSummary {
   ms: number
 }
 
-export type TrackerService = 'anilist' | 'mal'
+export type TrackerService = 'anilist' | 'mal' | 'mangabaka'
 export type TrackerStatus = 'reading' | 'planned' | 'completed' | 'paused' | 'dropped' | 'rereading'
 
 export interface TrackerUser {
@@ -696,6 +776,8 @@ export interface TrackerAccount {
   service: TrackerService
   /** L'application a son propre identifiant : il ne reste qu'à se connecter */
   builtIn: boolean
+  /** On peut aussi s'y connecter avec un jeton personnel, sans créer d'application */
+  personalToken: boolean
   clientId: string
   /** null : non connecté */
   user: TrackerUser | null
@@ -763,6 +845,8 @@ export interface Api {
   'manga.setPrefs'(id: string, prefs: MangaPrefs): void
 
   'reader.pages'(mangaId: string, chapterId: string): ReaderPage[]
+  /** Le texte d'un chapitre de roman, déjà nettoyé de tout ce qui pourrait s'exécuter */
+  'reader.text'(mangaId: string, chapterId: string): NovelChapter
   'reader.savePage'(src: string, name: string): string | null
   'translate.state'(): TranslatorState
   /** Vérifie la clé auprès du service avant de l'enregistrer ; null l'efface */
@@ -777,6 +861,14 @@ export interface Api {
   'translate.setGlossary'(mangaId: string, entries: GlossaryEntry[]): void
   /** Oublie les traductions d'un manga, ou toutes */
   'translate.forget'(mangaId: string | null): number
+  /** Traduit des paragraphes d'un chapitre de roman, avec le contexte de l'œuvre, du glossaire et du texte qui les entoure */
+  'translate.text'(request: TextRequest, fresh?: boolean): TextTranslation
+  /** Ce qui est déjà traduit des paragraphes d'un chapitre, null pour le reste */
+  'translate.textCached'(mangaId: string, chapterId: string, paragraphs: string[]): (string | null)[]
+  /** Un mot ou un passage expliqué d'après la phrase où il se trouve */
+  'translate.explain'(request: ExplainRequest): Explanation
+  /** Les définitions d'un mot dans le dictionnaire en ligne (Wiktionnaire) */
+  'dictionary.define'(word: string, language: string): DictionarySense[]
   'reader.progress'(progress: Omit<History, 'createdAt' | 'updatedAt'>, incognito: boolean, finished?: boolean): void
   'reader.time'(mangaId: string, ms: number, pages: number): void
 
@@ -804,6 +896,8 @@ export interface Api {
 
   'library.sync'(): SyncSummary
   'local.list'(): MangaItem[]
+  /** La bibliothèque contient des romans, ou une source de romans est activée : de quoi proposer le choix de l'espace */
+  'library.hasNovels'(): boolean
   'local.import'(): number
   'local.scan'(): { root: string; candidates: ImportCandidate[]; skipped: ImportSkipped[] } | null
   'local.add'(choices: ImportChoice[], categoryId: number | null): number

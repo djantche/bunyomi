@@ -213,7 +213,7 @@ export function Splash({ ready, app, onSynced, onDone }: {
             : t('Library up to date')
   // Premier lancement : rien à vérifier ni à montrer, on souhaite la bienvenue
   const welcome = covers?.length === 0 && phase !== 'sync' && !summary?.missing.length
-  const name = 'Kotatsu'
+  const name = 'Bunyomi'
 
   return (
     <div role="status" className={`splash fixed inset-0 z-[70] overflow-hidden bg-frame ${phase === 'leaving' ? 'splash-leave' : ''}`}>
@@ -234,8 +234,6 @@ export function Splash({ ready, app, onSynced, onDone }: {
             </span>
           ))}
         </h1>
-        <p className="splash-sub mt-2 text-[11px] font-bold tracking-[0.5em] text-muted uppercase">Desktop</p>
-
         <div className="splash-sub mt-10 flex w-64 flex-col items-center gap-3">
           <div className="h-1 w-full overflow-hidden rounded-full bg-ink/10">
             <div className="splash-bar h-full rounded-full bg-accent transition-[width] duration-500 ease-out" style={{ width: `${percent}%` }} />

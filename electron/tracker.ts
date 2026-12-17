@@ -5,6 +5,7 @@ import type { Engine } from './engine'
 import { normalizeTitle } from './names'
 import type { Sources } from './sources'
 import { t } from '../shared/i18n.ts'
+import { sourceInSpace, spaceOf } from '../shared/space.ts'
 
 export interface TrackerDeps {
   db: Database
@@ -104,8 +105,12 @@ export class Tracker {
   async suggest(): Promise<number> {
     const { db, settings, sources, engine, progress } = this.deps
     const s = settings()
+    // Chaque espace a ses suggestions : on part de ce qui s'y lit, et on cherche dans ses sources
+    const space = spaceOf(s)
     const seeds = db.all<{ data: string }>(
-      'SELECT data FROM manga WHERE id IN (SELECT manga_id FROM history UNION SELECT manga_id FROM favourites)',
+      `SELECT data FROM manga WHERE id IN (SELECT manga_id FROM history UNION SELECT manga_id FROM favourites)
+         AND (?1 IS NULL OR kind = ?1)`,
+      space,
     )
     const excluded = new Set(s.suggestionsExclude.split(',').map(normalizeTitle).filter(Boolean))
     const weights = new Map<string, number>()
@@ -130,7 +135,9 @@ export class Tracker {
       }
     }
     const catalog = new Map((await sources.list()).map((x) => [x.name, x]))
-    names = names.filter((n) => catalog.get(n) && !catalog.get(n)!.isBroken).slice(0, 6)
+    names = names
+      .filter((n) => catalog.get(n) && !catalog.get(n)!.isBroken && sourceInSpace(catalog.get(n)!.contentType, space))
+      .slice(0, 6)
 
     const scored = new Map<string, number>()
     let done = 0
@@ -156,7 +163,7 @@ export class Tracker {
 
     const best = [...scored].sort((a, b) => b[1] - a[1]).slice(0, 80)
     db.transaction(() => {
-      db.run('DELETE FROM suggestions')
+      db.run('DELETE FROM suggestions WHERE ?1 IS NULL OR manga_id IN (SELECT id FROM manga WHERE kind = ?1)', space)
       best.forEach(([id], rank) => db.run('INSERT INTO suggestions VALUES (?, ?)', id, rank))
     })
     return best.length

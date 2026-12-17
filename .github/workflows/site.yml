@@ -1,4 +1,4 @@
-# Publishes the showcase site (site/) to https://kotatsu-desktop.pages.dev/ with Cloudflare Pages.
+# Publishes the showcase site (site/) to https://bunyomi.pages.dev/ with Cloudflare Pages.
 # Needs the CLOUDFLARE_API_TOKEN (permission "Cloudflare Pages: Edit") and CLOUDFLARE_ACCOUNT_ID secrets.
 name: Site
 
@@ -29,5 +29,5 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           gitHubToken: ${{ secrets.GITHUB_TOKEN }}
           # Creates the Pages project on the first deployment
-          preCommands: npx wrangler pages project list | grep -q 'kotatsu-desktop' || npx wrangler pages project create kotatsu-desktop --production-branch=main
-          command: pages deploy site --project-name=kotatsu-desktop --branch=main --commit-dirty=true
+          preCommands: npx wrangler pages project list | grep -q 'bunyomi' || npx wrangler pages project create bunyomi --production-branch=main
+          command: pages deploy site --project-name=bunyomi --branch=main --commit-dirty=true

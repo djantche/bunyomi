@@ -3,6 +3,7 @@ import { createWriteStream } from 'node:fs'
 import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { load } from 'cheerio/slim'
 import { ZipFile } from 'yazl'
 import { chapterFacts, chapterName } from '../shared/chapters.ts'
 import type { Chapter, DownloadJob, DownloadPhase, DownloadStatus, Manga, ReaderPage, Settings } from '../shared/types'
@@ -23,6 +24,8 @@ export interface DownloadDeps {
   db: Database
   settings: () => Settings
   pages: (manga: Manga, chapter: Chapter) => Promise<ReaderPage[]>
+  /** Le texte d'un chapitre de roman tel que le site le donne */
+  text: (manga: Manga, chapter: Chapter) => Promise<string>
   image: (src: string) => Promise<ImageData>
   /** Copie la couverture du site, pour que la fiche s'affiche hors ligne */
   keepCover: (manga: Manga) => Promise<void>
@@ -191,7 +194,7 @@ export class Downloads {
       const ids: string[] = JSON.parse(job.chapters)
       for (let i = job.done; i < ids.length; i++) {
         const chapter = chapters.get(ids[i])
-        if (chapter) await this.chapter(manga, chapter)
+        if (chapter) await (db.kind(manga.id) === 'novel' ? this.novel(manga, chapter) : this.chapter(manga, chapter))
         db.run('UPDATE jobs SET done = ? WHERE id = ?', i + 1, job.id)
         this.deps.changed()
       }
@@ -290,6 +293,75 @@ export class Downloads {
     } finally {
       await rm(partial, { recursive: true, force: true })
     }
+  }
+
+  /**
+   * Un chapitre de roman : une page HTML qui se suffit à elle-même, ses illustrations intégrées.
+   * Une illustration introuvable garde son adresse : le texte compte plus qu'elle.
+   */
+  private async novel(manga: Manga, chapter: Chapter): Promise<void> {
+    const { db, settings } = this.deps
+    const dir = path.join(settings().downloadDir, safeName(`${manga.title} [${manga.source}]`))
+    await mkdir(dir, { recursive: true })
+    const target = path.join(dir, `${safeName(chapterLabel(chapter))} (${chapter.id.slice(-6)}).html`)
+    this.current = 0
+    this.set({
+      chapterId: chapter.id,
+      chapterTitle: chapterName(chapter, chapterFacts(chapter), settings().chapterNames),
+      phase: 'text',
+      pagesDone: 0,
+      pagesTotal: 0,
+      retry: null,
+    })
+    const html = await this.retry(() => this.deps.text(manga, chapter))
+    if (!html.trim()) throw new Error(t('Chapter not found'))
+    if (this.stopRequested) throw new Stopped()
+    let bytes = Buffer.byteLength(html)
+    this.received(bytes)
+    this.current = 0.5
+
+    // Les lettres restent telles quelles, sans être réécrites en entités
+    const $ = load(html, { encodeEntities: 'utf8' } as never, false)
+    const images = $('img[src]')
+      .toArray()
+      .filter((el) => /^https?:/i.test(el.attribs.src))
+    if (images.length) this.set({ phase: 'pictures', pagesTotal: images.length })
+    const source = encodeURIComponent(manga.source)
+    for (const [i, el] of images.entries()) {
+      if (this.stopRequested) throw new Stopped()
+      const picture = await this.retry(() => this.deps.image(`kimg://page/?s=${source}&u=${encodeURIComponent(el.attribs.src)}`)).catch(() => null)
+      if (picture) {
+        $(el).attr('src', `data:${picture.mime};base64,${picture.data.toString('base64')}`).removeAttr('srcset')
+        bytes += picture.data.length
+        this.received(picture.data.length)
+      }
+      this.current = 0.5 + ((i + 1) / images.length) * 0.5
+      this.set({ pagesDone: i + 1 })
+    }
+
+    const saved = images.length ? $.html() : html
+    await writeFile(`${target}.tmp`, saved)
+    await rename(`${target}.tmp`, target)
+    this.current = 1
+    const p = this.progress
+    this.set({ pagesTotal: 0, pagesDone: 0, pages: p.pages + 1, chapterPages: [...p.chapterPages, 1] })
+    db.run(
+      'INSERT OR REPLACE INTO downloads (manga_id, chapter_id, path, pages, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      manga.id,
+      chapter.id,
+      target,
+      0,
+      Buffer.byteLength(saved),
+      Date.now(),
+    )
+  }
+
+  /** Compte des octets reçus, pour la vitesse affichée. */
+  private received(bytes: number): void {
+    const p = this.progress
+    p.samples.push({ time: Date.now(), bytes })
+    p.samples = p.samples.filter((x) => Date.now() - x.time <= WINDOW_MS)
+    this.set({ bytes: p.bytes + bytes })
   }
 
   private async retry<T>(task: () => Promise<T>): Promise<T> {

@@ -333,7 +333,8 @@ export default function StatsPage() {
                           <span className="block h-full rounded-full bg-accent/70" style={{ width: `${Math.max(2, (ms / best) * 100)}%` }} />
                         </span>
                       </span>
-                      <span className="text-xs text-muted">{tn(pages, '{n} page', '{n} pages')}</span>
+                      {/* Un roman se lit au texte : il n'a pas de pages */}
+                      {manga.kind === 'manga' && <span className="text-xs text-muted">{tn(pages, '{n} page', '{n} pages')}</span>}
                       <span className="w-28 shrink-0 text-right font-semibold whitespace-nowrap">{formatDuration(ms)}</span>
                     </Link>
                   </li>

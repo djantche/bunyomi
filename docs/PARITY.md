@@ -12,7 +12,7 @@ State of the desktop version compared with the Android app.
 | Reader | Four modes, double page (cover alone or shifted), scaling, zoom, magnifier, rotation, page thumbnails, go to page, tap zones, keyboard shortcuts, colour correction (global or per manga), cropping, backgrounds, auto-scroll, e-ink mode, bookmarks, saving a page, incognito, full screen, keep screen on, preloading, webtoon detection, info bar |
 | Library | History, favourites and categories, bookmarks, grid, cover wall, detailed cards or list |
 | Offline | Download queue, import of the manga on the computer (CBZ, ZIP, ZIP-format CBR, image folders), Android downloads (folder or single archive), removal with or without deleting files, index checked at start-up |
-| Tracking accounts | AniList and MyAnimeList (status, score, chapters and volumes read, automatic report at the end of a chapter), with a client identifier created by the user |
+| Tracking accounts | AniList, MyAnimeList and MangaBaka (status, score, chapters and volumes read, automatic report at the end of a chapter), with a client identifier created by the user |
 | Updates | New chapters, notifications, automatic download, suggestions, statistics |
 | Data | Import and export of Android-compatible backups (including settings, tap zones and statistics), periodic backup, cleanup |
 | Application | Password, light, dark and pure black themes, accent colour |
@@ -43,3 +43,4 @@ Volume buttons, screen orientation, fingerprint.
 ## Differences
 
 - Sources are updated by rebuilding the engine.
+- Novels have their own space (library, updates, statistics, sources), which can be turned off in the settings. They are left out of backups, whose Android format has no place for them.

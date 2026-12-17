@@ -5,7 +5,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { mkdir, readFile, rm, writeFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import type {
-  Api, ApiMethod, AppError, AuthState, ChapterInfo, ChapterPreview, ImportCandidate, Manga, Settings, StatsStyle, SyncStep,
+  Api, ApiMethod, AppError, AuthState, ChapterInfo, ChapterPreview, ImportCandidate, Kind, Manga, Settings, StatsStyle, SyncStep,
   SyncSummary,
 } from '../shared/types'
 import type { Accounts } from './accounts'
@@ -18,6 +18,7 @@ import type { Engine } from './engine'
 import { removeCovers, storeCover } from './covers'
 import { cacheSize, loadImage, mimeOf } from './images'
 import { searchAnilist } from './metadata'
+import { BOOK } from './books'
 import {
   ARCHIVE, archiveEntries, discover, localId, localPages, matchingEntries, readIndexed, scanLocal,
   seriesParts, type IndexedManga,
@@ -25,11 +26,15 @@ import {
 import { cleanTitle, mergeChapters, safeName, similarity } from './names'
 import { trashTargets } from './removal'
 import { reachable, signature, topEntries } from './sync'
+import type { Plugins } from './plugins/manager'
+import { isPluginSource, pluginId } from './plugins/model'
 import type { Sources } from './sources'
 import type { Tracker } from './tracker'
+import { define } from './dictionary'
 import { Translator } from './translate'
 import type { Updater } from './updates'
 import { getLocale, t } from '../shared/i18n.ts'
+import { inSpace, spaceOf } from '../shared/space.ts'
 
 export interface Context {
   db: Database
@@ -37,6 +42,7 @@ export interface Context {
   sources: Sources
   downloads: Downloads
   tracker: Tracker
+  plugins: Plugins
   accounts: Accounts
   window: () => BrowserWindow | null
   settings: () => Settings
@@ -81,8 +87,11 @@ export function createHandlers(ctx: Context): Handlers {
       : `kimg://page/?s=${encodeURIComponent(manga.source)}&i=${b.pageId}&u=${encodeURIComponent(b.imageUrl)}`,
   })
 
+  /** Mangas et romans séparés : seul l'espace affiché est listé */
+  const visible = (m: { kind: Kind }) => inSpace(m.kind, spaceOf(ctx.settings()))
+
   const items = (sql: string, ...params: (string | number)[]) =>
-    db.items(db.all<{ data: string }>(sql, ...params)).filter((m) => !sources.isHidden(m))
+    db.items(db.all<{ data: string }>(sql, ...params)).filter((m) => !sources.isHidden(m) && visible(m))
 
   const authState = (name: string) => engine().call<AuthState>('auth', { source: name })
 
@@ -296,7 +305,8 @@ export function createHandlers(ctx: Context): Handlers {
         continue
       }
       const manga = await scanLocal(entry).catch(() => null)
-      const kept = manga ? addLocal([{ ...manga, title: cleanTitle(manga.title) }]) : []
+      // Le titre d'un livre vient de ses métadonnées, pas d'un nom de fichier à nettoyer
+      const kept = manga ? addLocal([{ ...manga, title: BOOK.test(entry) ? manga.title : cleanTitle(manga.title) }]) : []
       next[entry] = { print, id: kept[0]?.id ?? null }
       step({ title: kept[0] ? db.shown(db.manga(kept[0].id)!).title : path.basename(entry), mangaId: kept[0]?.id ?? null, status: kept.length ? status : 'ok' })
     }
@@ -341,7 +351,11 @@ export function createHandlers(ctx: Context): Handlers {
 
   return {
     'sources.list': () => sources.list(),
-    'sources.update': (names, patch) => {
+    'sources.update': async (names, patch) => {
+      // Activer une source de romans la télécharge depuis le dépôt
+      if (patch.enabled) {
+        for (const name of names.filter(isPluginSource)) if (!ctx.plugins.info(pluginId(name))) await ctx.plugins.install(pluginId(name))
+      }
       db.transaction(() => {
         for (const name of names) {
           db.run('INSERT OR IGNORE INTO sources (name) VALUES (?)', name)
@@ -349,9 +363,24 @@ export function createHandlers(ctx: Context): Handlers {
           if (patch.enabled !== undefined) db.run('UPDATE sources SET enabled = ? WHERE name = ?', +patch.enabled, name)
         }
       })
+      // Activer une source de romans peut faire apparaître le choix de l'espace
+      changed()
     },
-    'source.info': (name) => engine().call('sourceInfo', { source: name }),
-    'source.filters': (name) => engine().call('filterOptions', { source: name }),
+    'source.info': async (name) => {
+      if (!isPluginSource(name)) return engine().call('sourceInfo', { source: name })
+      const info = ctx.plugins.info(pluginId(name))
+      return {
+        sortOrders: ['POPULARITY', 'UPDATED'],
+        capabilities: { multipleTags: false, tagsExclusion: false, search: true, searchWithFilters: false, year: false, yearRange: false, originalLocale: false, author: false },
+        domain: info?.site ?? '',
+        authUrl: null,
+        config: [],
+      }
+    },
+    'source.filters': (name) =>
+      isPluginSource(name)
+        ? { tags: [], states: [], contentRating: [], types: [], demographics: [], locales: [] }
+        : engine().call('filterOptions', { source: name }),
     'source.list': async (name, offset, order, filter) => {
       if (offset === 0) db.touchSource(name)
       return (await sources.search(name, offset, order, filter)).map((m) => db.item(m))
@@ -412,6 +441,7 @@ export function createHandlers(ctx: Context): Handlers {
     'manga.related': async (id) => {
       const manga = db.requireManga(id)
       if (manga.source === 'LOCAL') return []
+      await sources.list()
       const related = await engine().call<Manga[]>('related', { manga })
       db.transaction(() => related.forEach((m) => db.saveManga(m)))
       return related.filter((m) => !sources.isHidden(m)).map((m) => db.item(m))
@@ -464,6 +494,7 @@ export function createHandlers(ctx: Context): Handlers {
       changed()
     },
     'manga.resolveLink': async (url) => {
+      await sources.list()
       const { manga } = await engine().call<{ manga: Manga | null }>('resolveLink', { url })
       if (!manga) return null
       db.saveManga(manga)
@@ -476,6 +507,12 @@ export function createHandlers(ctx: Context): Handlers {
       const chapter = (await sources.chapters(mangaId)).find((c) => c.id === chapterId)
       if (!chapter) throw new Error(t('Chapter not found'))
       return sources.pages(manga, chapter)
+    },
+    'reader.text': async (mangaId, chapterId) => {
+      const manga = db.requireManga(mangaId)
+      const chapter = (await sources.chapters(mangaId)).find((c) => c.id === chapterId)
+      if (!chapter) throw new Error(t('Chapter not found'))
+      return sources.text(manga, chapter)
     },
     'reader.savePage': async (src, name) => {
       const { data, mime } = await loadImage(src, engine(), ctx.allowedPath)
@@ -498,6 +535,10 @@ export function createHandlers(ctx: Context): Handlers {
     'translate.glossary': (mangaId) => translator.glossary(mangaId),
     'translate.setGlossary': (mangaId, entries) => translator.setGlossary(mangaId, entries),
     'translate.forget': (mangaId) => translator.forget(mangaId),
+    'translate.text': (request, fresh) => translator.text(request, fresh),
+    'translate.textCached': (mangaId, chapterId, paragraphs) => translator.textCached(mangaId, chapterId, paragraphs),
+    'translate.explain': (request) => translator.explain(request),
+    'dictionary.define': (word, language) => define(word, language),
     'tracking.accounts': () => accounts.list(),
     'tracking.login': (service, clientId) => accounts.login(service, clientId),
     'tracking.logout': (service) => accounts.logout(service),
@@ -553,7 +594,7 @@ export function createHandlers(ctx: Context): Handlers {
           `SELECT m.data, h.* FROM history h JOIN manga m ON m.id = h.manga_id ORDER BY h.updated_at DESC LIMIT 1000`,
         )
         .map((row) => ({ manga: db.item(JSON.parse(row.data)), history: db.history(row.manga_id)! }))
-        .filter((x) => !sources.isHidden(x.manga)),
+        .filter((x) => !sources.isHidden(x.manga) && visible(x.manga)),
     'history.remove': (ids) => {
       db.transaction(() => ids.forEach((id) => db.run('DELETE FROM history WHERE manga_id = ?', id)))
       changed()
@@ -568,8 +609,9 @@ export function createHandlers(ctx: Context): Handlers {
       changed()
     },
 
-    'categories.list': () => db.categories(),
-    'categories.create': (title) => db.createCategory(title.trim() || t('Untitled')),
+    'categories.list': () => db.categories().filter(visible),
+    'categories.create': (title) =>
+      db.createCategory(title.trim() || t('Untitled'), Date.now(), true, spaceOf(ctx.settings()) ?? 'manga'),
     'categories.update': (id, patch) => {
       if (patch.title?.trim()) db.run('UPDATE categories SET title = ? WHERE id = ?', patch.title.trim(), id)
       if (patch.track !== undefined) db.run('UPDATE categories SET track = ? WHERE id = ?', +patch.track, id)
@@ -614,10 +656,12 @@ export function createHandlers(ctx: Context): Handlers {
 
     'bookmarks.list': () => {
       const grouped = Map.groupBy(db.bookmarks(), (b) => b.mangaId)
-      return [...grouped].map(([id, list]) => {
-        const manga = db.requireManga(id)
-        return { manga: db.item(manga), bookmarks: list.map((b) => withSrc(b, manga)) }
-      })
+      return [...grouped]
+        .map(([id, list]) => {
+          const manga = db.requireManga(id)
+          return { manga: db.item(manga), bookmarks: list.map((b) => withSrc(b, manga)) }
+        })
+        .filter((group) => visible(group.manga))
     },
     'bookmarks.toggle': (bookmark) => {
       const removed = db.run(
@@ -631,11 +675,12 @@ export function createHandlers(ctx: Context): Handlers {
       return true
     },
 
-    'downloads.jobs': () => downloads.list(),
+    'downloads.jobs': () => downloads.list().filter((job) => visible({ kind: db.kind(job.mangaId) })),
     'downloads.library': () =>
       db
         .all('SELECT manga_id, COUNT(*) AS chapters, SUM(bytes) AS bytes FROM downloads GROUP BY manga_id')
-        .map((r) => ({ manga: db.item(db.requireManga(r.manga_id)), chapters: r.chapters, bytes: r.bytes })),
+        .map((r) => ({ manga: db.item(db.requireManga(r.manga_id)), chapters: r.chapters, bytes: r.bytes }))
+        .filter((entry) => visible(entry.manga)),
     'downloads.add': async (mangaId, chapterIds) => {
       await sources.chapters(mangaId)
       downloads.add(mangaId, chapterIds)
@@ -655,18 +700,36 @@ export function createHandlers(ctx: Context): Handlers {
       const ids = [...new Set([...db.value<string[]>('localManga', []), ...downloaded])]
       return ids.flatMap((id) => {
         const manga = db.manga(id)
-        return manga ? [{ ...db.item(manga), missing: missing.has(id) }] : []
+        const item = manga && db.item(manga)
+        return item && visible(item) ? [{ ...item, missing: missing.has(id) }] : []
       })
+    },
+    'library.hasNovels': async () => {
+      // Le catalogue du moteur donne le type des sources ; sans lui (moteur absent), les sources des plugins se reconnaissent seules
+      await sources.list().catch(() => {})
+      return db.hasNovels(db.all<{ name: string }>('SELECT name FROM sources WHERE enabled = 1 OR pinned = 1').map((r) => r.name))
     },
     'local.import': async () => {
       const result = await dialog.showOpenDialog(requireWindow(), {
         properties: ['openFile', 'multiSelections'],
-        filters: [{ name: t('Comic books'), extensions: ['cbz', 'cbr', 'zip'] }],
+        filters: [
+          { name: t('Comics and books'), extensions: ['cbz', 'cbr', 'zip', 'epub', 'pdf'] },
+          { name: t('Comic books'), extensions: ['cbz', 'cbr', 'zip'] },
+          { name: t('Books (EPUB, PDF)'), extensions: ['epub', 'pdf'] },
+        ],
       })
       if (result.canceled) return 0
       let count = 0
-      for (const file of result.filePaths.filter((f) => ARCHIVE.test(f))) {
+      let failure: Error | null = null
+      for (const file of result.filePaths.filter((f) => ARCHIVE.test(f) || BOOK.test(f))) {
         forget(file)
+        if (BOOK.test(file)) {
+          // Le titre d'un livre vient de ses métadonnées : il n'a pas de numéro de volume à retirer
+          const book = await scanLocal(file).catch((error: Error) => ((failure ??= error), null))
+          if (book) count += addLocal([book]).length
+          else failure ??= new Error(t('Nothing to read in this file'))
+          continue
+        }
         const download = await readIndexed(file)
         if (download) {
           await addDownloaded([download])
@@ -677,6 +740,8 @@ export function createHandlers(ctx: Context): Handlers {
         if (manga) count += addLocal([{ ...manga, title: cleanTitle(manga.title) }]).length
       }
       changed()
+      // Rien n'a pu être ajouté : on dit pourquoi plutôt que de ne rien faire
+      if (!count && failure) throw failure
       return count
     },
     'local.scan': async () => {
@@ -711,7 +776,7 @@ export function createHandlers(ctx: Context): Handlers {
         for (const target of targets) {
           const manga = await scanLocal(target).catch(() => null)
           if (!manga) continue
-          const title = choice.split ? cleanTitle(manga.title) : choice.title.trim() || candidate.title
+          const title = choice.split ? cleanTitle(manga.title) : choice.title.trim() || candidate.title || manga.title
           db.saveManga({ ...manga, title })
           addLocal([{ ...manga, title }])
           added.push(manga.id)
@@ -733,6 +798,8 @@ export function createHandlers(ctx: Context): Handlers {
     },
     'library.chapterInfo': async (mangaId) => {
       const manga = db.requireManga(mangaId)
+      // Un roman n'a ni pages ni miniatures à montrer
+      if (db.kind(mangaId) === 'novel') return {}
       const saved = db.all<{ chapter_id: string; path: string; pattern: string | null; bytes: number }>(
         'SELECT chapter_id, path, pattern, bytes FROM downloads WHERE manga_id = ?',
         mangaId,
@@ -842,7 +909,7 @@ export function createHandlers(ctx: Context): Handlers {
       return { failed: [] }
     },
 
-    'updates.list': () => tracker.list(),
+    'updates.list': () => tracker.list().filter((update) => visible(update.manga)),
     'updates.check': async () => {
       const count = await tracker.check()
       ctx.emit('updates')
@@ -872,7 +939,10 @@ export function createHandlers(ctx: Context): Handlers {
       }
       const STYLES: Record<string, StatsStyle> = { MANGA: 'manga', ONE_SHOT: 'manga', DOUJINSHI: 'manga', HENTAI: 'manga', MANHWA: 'webtoon', MANHUA: 'webtoon', COMICS: 'comics' }
       const known = new Map<string, { style: StatsStyle; genres: Map<string, string> }>()
-      for (const row of db.all<{ id: string; source: string; data: string }>('SELECT id, source, data FROM manga WHERE id IN (SELECT manga_id FROM stats)')) {
+      for (const row of db.all<{ id: string; source: string; data: string; kind: Kind }>(
+        'SELECT id, source, data, kind FROM manga WHERE id IN (SELECT manga_id FROM stats)',
+      )) {
+        if (!visible(row)) continue
         const genres = new Map<string, string>()
         for (const tag of (JSON.parse(row.data) as Manga).tags ?? []) genres.set(tag.title.trim().toLowerCase(), tag.title.trim())
         // Beaucoup de sources de webtoons sont déclarées « manga » : les tags du titre tranchent alors
@@ -885,7 +955,9 @@ export function createHandlers(ctx: Context): Handlers {
         known.set(row.id, { style: kind, genres })
       }
 
-      const rows = db.all<{ manga_id: string; day: string; ms: number; pages: number }>('SELECT manga_id, day, ms, pages FROM stats WHERE day >= ?', since)
+      const rows = db
+        .all<{ manga_id: string; day: string; ms: number; pages: number }>('SELECT manga_id, day, ms, pages FROM stats WHERE day >= ?', since)
+        .filter((r) => known.has(r.manga_id))
       const withStyle = (r: { manga_id: string }) => !style || known.get(r.manga_id)?.style === style
       const withGenre = (r: { manga_id: string }) => !genre || known.get(r.manga_id)?.genres.has(genre)
       const kept = rows.filter((r) => withStyle(r) && withGenre(r))
@@ -927,7 +999,9 @@ export function createHandlers(ctx: Context): Handlers {
         }
       }
 
-      const all = db.all<{ day: string }>('SELECT DISTINCT day FROM stats ORDER BY day').map((r) => r.day)
+      const all = [
+        ...new Set(db.all<{ manga_id: string; day: string }>('SELECT manga_id, day FROM stats').filter((r) => known.has(r.manga_id)).map((r) => r.day)),
+      ].sort()
       let longest = 0
       let run = 0
       all.forEach((d, i) => {
@@ -1088,7 +1162,8 @@ export function createHandlers(ctx: Context): Handlers {
       const userAgent = error.userAgent ?? ctx.userAgent
       if (error.type === 'cloudflare') {
         const { solved, cookies } = await solveChallenge(error.url, userAgent, ctx.window())
-        await engine().call('cookiesImport', { cookies, source: error.source, userAgent })
+        // Les sources de romans lisent les cookies de la session elle-même : le moteur Java n'a rien à en savoir
+        if (!error.source || !isPluginSource(error.source)) await engine().call('cookiesImport', { cookies, source: error.source, userAgent })
         return solved
       }
       const cookies = await browse(error.url, userAgent, ctx.window())

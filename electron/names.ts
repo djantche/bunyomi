@@ -1,5 +1,9 @@
+import { createHash } from 'node:crypto'
 import type { Chapter } from '../shared/types'
 import { t } from '../shared/i18n.ts'
+
+/** L'identifiant d'un manga ou d'un livre du disque : il ne dépend que de son chemin. */
+export const localId = (target: string): string => 'L' + createHash('sha1').update(target).digest('hex').slice(0, 20)
 
 /** Nom de fichier valide sur Linux, Windows et macOS. */
 export function safeName(value: string, fallback = 'sans-titre'): string {

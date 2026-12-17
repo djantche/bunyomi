@@ -107,7 +107,7 @@ function Folder({ name, label, fallback }: { name: 'downloadDir' | 'savePagesDir
   )
 }
 
-const ACCENTS = ['#6d5cf0', '#6366f1', '#d946ef', '#f43f5e', '#f97316', '#10b981', '#06b6d4', '#3b82f6']
+const ACCENTS = ['#d6432a', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#6d5cf0', '#d946ef', '#f43f5e']
 
 function Appearance() {
   const { settings, update } = useSettings()
@@ -145,6 +145,11 @@ function Appearance() {
           name="onlineChapterCovers"
           label={t('First page of online chapters')}
           hint={t('In the covers layout, the source is asked for the first page of each chapter shown.')}
+        />
+        <Switch
+          name="separateNovels"
+          label={t('Keep novels apart from manga')}
+          hint={t('Each has its own library, updates, statistics and sources. A switch appears in the side bar once you have novels.')}
         />
         <Switch name="showProgress" label={t('Progress on covers')} />
         <Switch name="showBadges" label={t('Badges (favourites, updates)')} />
@@ -465,7 +470,7 @@ function About() {
     <>
     <SupportCard />
     <Card title={t('About')}>
-      <Row label="Kotatsu Desktop" hint={`${t('Version')} ${info.data.version} · ${t('Sources')} ${info.data.parsersRevision || t('not started')}`}>
+      <Row label="Bunyomi" hint={`${t('Version')} ${info.data.version} · ${t('Sources')} ${info.data.parsersRevision || t('not started')}`}>
         <span />
       </Row>
       {(
@@ -487,6 +492,11 @@ function About() {
           {t('Original project')}
         </Button>
       </Row>
+      <Row label={t('Data and credits')} hint={t('Tracking and metadata: AniList, MyAnimeList and MangaBaka. Dictionary: Wiktionary (CC BY-SA). Novel sources: LNReader plugins.')}>
+        <Button small icon="external" onClick={() => run(() => call('app.openExternal', 'https://mangabaka.org'))}>
+          MangaBaka
+        </Button>
+      </Row>
     </Card>
     </>
   )
@@ -503,8 +513,8 @@ function SupportCard() {
         <Icon name="coffee" size={24} />
       </div>
       <div className="min-w-0 flex-1 basis-60">
-        <p className="font-bold">{t('Enjoying Kotatsu Desktop?')}</p>
-        <p className="text-sm text-muted">{t('Kotatsu Desktop is free and made on free time. A coffee helps it keep going.')}</p>
+        <p className="font-bold">{t('Enjoying Bunyomi?')}</p>
+        <p className="text-sm text-muted">{t('Bunyomi is free and made on free time. A coffee helps it keep going.')}</p>
       </div>
       <button
         type="button"
@@ -616,8 +626,8 @@ function Tracking() {
   return (
     <>
       <p className="mb-5 px-1 text-muted">
-        {t('Link your manga to AniList or MyAnimeList: each finished chapter is reported to your account.')}
-        {accounts.data.some((a) => !a.builtIn && !a.user) && ` ${t('MyAnimeList asks you to create your own free identifier, once.')}`}
+        {t('Link your manga to AniList, MyAnimeList or MangaBaka: each finished chapter is reported to your account.')}
+        {accounts.data.some((a) => a.service === 'mal' && !a.builtIn && !a.user) && ` ${t('MyAnimeList asks you to create your own free identifier, once.')}`}
       </p>
       {accounts.data.map((account) => (
         <AccountCard key={account.service} account={account} reload={accounts.reload} />

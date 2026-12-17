@@ -17,13 +17,13 @@
 | `npm run typecheck` | Type checking |
 | `npm run dist` | Installable package with a trimmed Java runtime: `.exe` on Windows, AppImage and `.tar.gz` on Linux |
 
-Each package is built on the system it targets. `KOTATSU_DATA_DIR=<folder>` runs the app on a test profile.
+Each package is built on the system it targets. `BUNYOMI_DATA_DIR=<folder>` runs the app on a test profile.
 
 ## Releases
 
-Set `version` in `package.json` and add the version to the `<releases>` of `flatpak/io.github.djantche.kotatsu-desktop.metainfo.xml`, then push the matching `v*` tag. GitHub Actions builds the AppImage, the Linux archive and the Windows installer and creates a draft release with these files, to publish from the Releases page. Running the “Release” workflow by hand from the Actions tab only keeps the files as artifacts. The AniList client ID comes from the `ANILIST_CLIENT_ID` repository variable.
+Set `version` in `package.json` and add the version to the `<releases>` of `flatpak/io.github.djantche.bunyomi.metainfo.xml`, then push the matching `v*` tag. GitHub Actions builds the AppImage, the Linux archive and the Windows installer and creates a draft release with these files, to publish from the Releases page. Running the “Release” workflow by hand from the Actions tab only keeps the files as artifacts. The AniList client ID comes from the `ANILIST_CLIENT_ID` repository variable.
 
-The app updates itself from these releases (Settings → About, on by default): `electron-updater` reads `latest.yml` / `latest-linux.yml` from the latest *published* release, so a draft is ignored until published, and only builds made after this was added can update. It works from the installer on Windows and from the AppImage on Linux. To try an update without publishing, build two versions, serve the output folder over HTTP and start the older one with `KOTATSU_UPDATE_URL=http://127.0.0.1:8099`.
+The app updates itself from these releases (Settings → About, on by default): `electron-updater` reads `latest.yml` / `latest-linux.yml` from the latest *published* release, so a draft is ignored until published, and only builds made after this was added can update. It works from the installer on Windows and from the AppImage on Linux. To try an update without publishing, build two versions, serve the output folder over HTTP and start the older one with `BUNYOMI_UPDATE_URL=http://127.0.0.1:8099`.
 
 ### Flathub
 
@@ -39,9 +39,9 @@ The app updates itself from these releases (Settings → About, on by default): 
 | `shared/` | Shared types and translations |
 | `tests/` | Unit tests |
 
-## AniList and MyAnimeList client IDs
+## AniList, MyAnimeList and MangaBaka client IDs
 
-Put `ANILIST_CLIENT_ID=…` and `MAL_CLIENT_ID=…` in a `.env` file at the root before building: they are embedded in the app, so users only have to sign in. The redirect URL of both clients must be `http://localhost/kotatsu-desktop`. Without an ID, the app asks each user for their own. Client secrets are never needed. In the release workflow, the IDs come from the repository variables of the same names.
+Put `ANILIST_CLIENT_ID=…`, `MAL_CLIENT_ID=…` and `MANGABAKA_CLIENT_ID=…` in a `.env` file at the root before building: they are embedded in the app, so users only have to sign in. The redirect URL of both clients must be `http://localhost/kotatsu-desktop`. Without an ID, the app asks each user for their own. Client secrets are never needed. For MangaBaka, create a “Native App” (public application, PKCE) on https://mangabaka.org; without an ID, users can still sign in with a personal access token. In the release workflow, the IDs come from the repository variables of the same names.
 
 ## Translations
 

@@ -2,8 +2,9 @@
 
 // Les chapitres d'une fiche : en liste détaillée ou en grille de premières pages, avec les tomes reconnus
 // comme tels.
+import { kindOf } from '../../shared/space'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { chapterFacts, chapterName, countKinds, isBundle, simplifies, simplifiesNames, volumesIn, type ChapterFacts } from '../../shared/chapters'
+import { chapterFacts, chapterName, countKinds, isBundle, novelTitle, simplifies, simplifiesNames, volumesIn, type ChapterFacts } from '../../shared/chapters'
 import type { Chapter, ChapterInfo, ChapterPreview, Details } from '../../shared/types'
 import { call, useQuery } from '@/lib/api'
 import { formatBytes, formatDate } from '@/lib/format'
@@ -13,6 +14,7 @@ import { Cover } from './manga'
 import { useAction, useReader, useSettings } from './shell'
 import { Button, Empty, Input } from './ui'
 import { Segmented } from './controls'
+import { GROUP_FROM, GROUP_SIZE, NovelGroup, NovelItem, type NovelRow } from './novel-chapters'
 import { t, tn } from '../../shared/i18n'
 
 // Gardées pour la session : revenir sur une fiche ne redemande rien à la source
@@ -106,6 +108,8 @@ function DownloadMark({ state }: { state: DownloadState }) {
   )
 }
 
+const NO_SOURCES: ReadonlySet<string> = new Set()
+
 export function ChapterList({ details, branch, facts, info, onPages, reload }: {
   details: Details
   branch: string | null
@@ -118,16 +122,22 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
   const run = useAction()
   const read = useReader()
   const { settings, update } = useSettings()
-  const grid = settings.chapterView === 'grid'
   const jobs = useQuery(() => call('downloads.jobs'), [], ['downloads'])
-  const [newestFirst, setNewestFirst] = useState(true)
+  // Un livre se parcourt dans l'ordre de lecture ; une série en ligne, par ses derniers chapitres
+  const [newestFirst, setNewestFirst] = useState(() => !(details.manga.source === 'LOCAL' && kindOf(details.manga, NO_SOURCES) === 'novel'))
   const [search, setSearch] = useState('')
   const [kind, setKind] = useState<'all' | 'volume' | 'chapter'>('all')
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [removing, setRemoving] = useState<string[] | null>(null)
   const [anchor, setAnchor] = useState<string | null>(null)
+  // Tranches ouvertes d'un long roman ; tant que rien n'est choisi, seule celle de la lecture en cours l'est
+  const [opened, setOpened] = useState<Set<number> | null>(null)
   const { manga, history, downloaded, bookmarks, newChapters } = details
-  const remote = manga.source !== 'LOCAL'
+  const novel = kindOf(manga, NO_SOURCES) === 'novel'
+  // Pas de couvertures de chapitres pour du texte ; un roman d'un site se télécharge comme un manga
+  const remote = manga.source !== 'LOCAL' && !novel
+  const downloadable = manga.source !== 'LOCAL'
+  const grid = settings.chapterView === 'grid' && !novel
 
   const all = useMemo(() => (manga.chapters ?? []).filter((c) => (c.branch ?? null) === branch), [manga.chapters, branch])
   const factsOf = new Map(all.map((c, i) => [c.id, facts[i]]))
@@ -158,7 +168,7 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
   }
 
   // La simplification des noms est proposée une fois, sur la première fiche où elle change quelque chose
-  const propose = !settings.chapterNamesAsked && settings.chapterNames === 'original' && simplifiesNames(all, facts)
+  const propose = !novel && !settings.chapterNamesAsked && settings.chapterNames === 'original' && simplifiesNames(all, facts)
   const example = propose ? all.find((c, i) => simplifies(c, facts[i])) : undefined
 
   const select = (chapter: Chapter, range: boolean) => {
@@ -181,6 +191,87 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
     }, message)
 
   const ids = [...selected]
+  const propsFor = (chapter: Chapter): RowProps => {
+    const index = all.indexOf(chapter)
+    const current = index === readIndex
+    // Dans un roman, la part lue du chapitre en cours est le défilement ; pour un manga, c'est la progression de toute la fiche
+    const finished = novel ? (history?.scroll ?? 0) >= 0.97 : (history?.percent ?? 0) >= 1
+    const done = readIndex >= 0 && (index < readIndex || (current && finished))
+    return {
+      chapter,
+      facts: factsOf.get(chapter.id)!,
+      index,
+      name: nameOf(chapter),
+      info: info[chapter.id],
+      current,
+      done,
+      isNew: newChapters > 0 && index >= all.length - newChapters,
+      selected: selected.has(chapter.id),
+      bookmarked: bookmarks.some((b) => b.chapterId === chapter.id),
+      offline: downloaded.includes(chapter.id),
+      downloading: downloading.get(chapter.id),
+      showKind: mixed,
+      page: current ? history!.page : null,
+      mangaId: manga.id,
+      onPages: (pages) => onPages(chapter.id, pages),
+      open: (e) => {
+        if (selected.size || e.ctrlKey || e.metaKey || e.shiftKey) return select(chapter, e.shiftKey)
+        read({ manga: manga.id, chapter: chapter.id, page: current ? history!.page : 0 })
+      },
+      menu: (e) => {
+        e.preventDefault()
+        select(chapter, false)
+      },
+    }
+  }
+
+  // ---- Romans : lignes simples, rangées par tranches quand la série est longue ----
+  const rowOf = (chapter: Chapter): NovelRow => {
+    const props = propsFor(chapter)
+    return {
+      chapter,
+      label: numberOf(props.facts, props.index),
+      // Le numéro a sa propre colonne : le titre n'a pas à le répéter
+      name: novelTitle(props.name, numberOf(props.facts, props.index)),
+      meta: [formatDate(chapter.uploadDate), chapter.scanlator].filter(Boolean).join(' · '),
+      current: props.current,
+      done: props.done,
+      isNew: props.isNew,
+      selected: props.selected,
+      bookmarked: props.bookmarked,
+      progress: props.current ? history!.scroll : 0,
+      offline: props.offline,
+      downloading: props.downloading?.status === 'running' ? props.downloading.percent : props.downloading ? 'queued' : null,
+      open: props.open,
+      menu: props.menu,
+    }
+  }
+  const grouped = novel && !query && shown.length > GROUP_FROM
+  const slices: Chapter[][] = []
+  for (let i = 0; i < shown.length; i += grouped ? GROUP_SIZE : shown.length || 1) slices.push(shown.slice(i, i + (grouped ? GROUP_SIZE : shown.length)))
+  const currentId = readIndex >= 0 ? all[readIndex].id : null
+  const currentSlice = slices.findIndex((slice) => slice.some((c) => c.id === currentId))
+  const openSlices = opened ?? new Set([Math.max(currentSlice, 0)])
+  const readCount = readIndex < 0 ? 0 : readIndex + (propsFor(all[readIndex]).done ? 1 : 0)
+  const jumpToCurrent = () => {
+    if (!currentId) return
+    if (grouped && currentSlice >= 0 && !openSlices.has(currentSlice)) setOpened(new Set([...openSlices, currentSlice]))
+    setTimeout(() => document.getElementById(`chapter-${currentId}`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60)
+  }
+  const novelRows = slices.flatMap((slice, n) => {
+    const open = !grouped || openSlices.has(n)
+    const rows = open ? slice.map((chapter) => <NovelItem key={chapter.id} row={rowOf(chapter)} />) : []
+    if (!grouped) return rows
+    const labels = slice.map((c) => numberOf(factsOf.get(c.id)!, all.indexOf(c)))
+    const [from, to] = newestFirst ? [labels[labels.length - 1], labels[0]] : [labels[0], labels[labels.length - 1]]
+    const read = slice.filter((c) => {
+      const i = all.indexOf(c)
+      return readIndex >= 0 && (i < readIndex || (i === readIndex && propsFor(c).done))
+    }).length
+    const toggle = () => setOpened(open ? new Set([...openSlices].filter((x) => x !== n)) : new Set([...openSlices, n]))
+    return [<NovelGroup key={`group-${n}`} from={from} to={to} read={read} total={slice.length} open={open} onToggle={toggle} />, ...rows]
+  })
+
   return (
     <>
       {propose && example && (
@@ -208,7 +299,7 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
         <Button small variant="ghost" icon="sort" onClick={() => setNewestFirst(!newestFirst)}>
           {newestFirst ? t('Newest first') : t('Oldest first')}
         </Button>
-        <Segmented
+        {!novel && <Segmented
           label={t('Chapter layout')}
           value={settings.chapterView}
           onChange={(chapterView) => update({ chapterView })}
@@ -216,7 +307,7 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
             { value: 'list', label: t('List'), icon: 'list' },
             { value: 'grid', label: t('Covers'), icon: 'grid' },
           ]}
-        />
+        />}
         {mixed && (
           <Segmented
             label={t('Show')}
@@ -233,7 +324,7 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
         {selected.size > 0 ? (
           <>
             <span className="text-xs font-bold">{t('{n} selected', { n: selected.size })}</span>
-            {remote && (
+            {downloadable && (
               <Button small icon="download" onClick={() => act(() => call('downloads.add', manga.id, ids), t('Added to the queue'))}>
                 {t('Download')}
               </Button>
@@ -250,6 +341,15 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
               {t('Cancel')}
             </Button>
           </>
+        ) : novel ? (
+          <>
+            {currentId && shown.some((c) => c.id === currentId) && (
+              <Button small variant="ghost" icon="play" onClick={jumpToCurrent}>
+                {t('Go to the current chapter')}
+              </Button>
+            )}
+            <span className="text-xs font-semibold text-muted tabular-nums">{t('{read} of {total} read', { read: readCount, total: all.length })}</span>
+          </>
         ) : (
           <span className="text-xs text-muted">{t('Ctrl or Shift + click to select')}</span>
         )}
@@ -258,39 +358,11 @@ export function ChapterList({ details, branch, facts, info, onPages, reload }: {
         <Empty icon="list" title={t('No chapters')} />
       ) : (
         <ul
-          className={grid ? 'grid gap-x-4 gap-y-6' : 'flex flex-col gap-0.5'}
+          className={grid ? 'grid gap-x-4 gap-y-6' : novel ? 'flex flex-col gap-px' : 'flex flex-col gap-0.5'}
           style={grid ? { gridTemplateColumns: `repeat(auto-fill, minmax(${settings.gridSize}px, 1fr))` } : undefined}
         >
-          {shown.map((chapter) => {
-            const index = all.indexOf(chapter)
-            const current = index === readIndex
-            const done = readIndex >= 0 && (index < readIndex || (current && history!.percent >= 1))
-            const props: RowProps = {
-              chapter,
-              facts: factsOf.get(chapter.id)!,
-              index,
-              name: nameOf(chapter),
-              info: info[chapter.id],
-              current,
-              done,
-              isNew: newChapters > 0 && index >= all.length - newChapters,
-              selected: selected.has(chapter.id),
-              bookmarked: bookmarks.some((b) => b.chapterId === chapter.id),
-              offline: downloaded.includes(chapter.id),
-              downloading: downloading.get(chapter.id),
-              showKind: mixed,
-              page: current ? history!.page : null,
-              mangaId: manga.id,
-              onPages: (pages) => onPages(chapter.id, pages),
-              open: (e) => {
-                if (selected.size || e.ctrlKey || e.metaKey || e.shiftKey) return select(chapter, e.shiftKey)
-                read({ manga: manga.id, chapter: chapter.id, page: current ? history!.page : 0 })
-              },
-              menu: (e) => {
-                e.preventDefault()
-                select(chapter, false)
-              },
-            }
+          {novel ? novelRows : shown.map((chapter) => {
+            const props = propsFor(chapter)
             return grid ? (
               <GridItem key={chapter.id} {...props} manga={manga} online={remote && settings.onlineChapterCovers} />
             ) : (

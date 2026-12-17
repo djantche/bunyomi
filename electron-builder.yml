@@ -1,11 +1,11 @@
-appId: io.github.djantche.kotatsu-desktop
-productName: Kotatsu Desktop
+appId: io.github.djantche.bunyomi
+productName: Bunyomi
 # No spaces: GitHub renames release files that have some
-artifactName: Kotatsu-Desktop-${version}-${arch}.${ext}
+artifactName: Bunyomi-${version}-${arch}.${ext}
 publish:
   provider: github
   owner: djantche
-  repo: kotatsu-desktop
+  repo: bunyomi
 directories:
   output: release
 # The interface is in English and French
@@ -14,6 +14,9 @@ files:
   - dist-electron/**
   - out/**
   - package.json
+# The novel sources run in a separate Node process that must read its file from the disk, not from the archive
+asarUnpack:
+  - dist-electron/plugin-host.js
 extraResources:
   - from: engine/build/install/engine/lib
     to: engine
@@ -29,7 +32,7 @@ linux:
       to: flatpak
       filter: ['*.desktop', '*.metainfo.xml']
     - from: build/icon.svg
-      to: flatpak/io.github.djantche.kotatsu-desktop.svg
+      to: flatpak/io.github.djantche.bunyomi.svg
 win:
   target: [nsis]
 mac:
