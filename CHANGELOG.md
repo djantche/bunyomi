@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 — 2026-12-17
 
 ### Tracking
 - MangaBaka next to AniList and MyAnimeList: link a manga or a novel, status, score and progress follow your reading. Sign in with a personal access token, or with your account when the app ships its own identifier
