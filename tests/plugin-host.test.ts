@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, realpathSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
@@ -60,7 +60,8 @@ let dir = ''
 let bundle = ''
 let host: Host
 before(async () => {
-  dir = mkdtempSync(path.join(tmpdir(), 'plugin-host-'))
+  // Sur macOS, le dossier temporaire est un lien symbolique : le modèle de permissions veut le chemin réel
+  dir = mkdtempSync(path.join(realpathSync(tmpdir()), 'plugin-host-'))
   bundle = path.join(dir, 'host.js')
   await build({
     entryPoints: [path.join(import.meta.dirname, '../electron/plugins/host.ts')],
@@ -83,8 +84,15 @@ interface Host {
 
 function start(): Host {
   // Le modèle de permissions : ni fichiers ni processus, comme dans l'application
-  const child = spawn(process.execPath, ['--permission', `--allow-fs-read=${bundle}`, bundle], { stdio: ['pipe', 'pipe', 'ignore'] })
+  const child = spawn(process.execPath, ['--permission', `--allow-fs-read=${bundle}`, bundle], { stdio: ['pipe', 'pipe', 'pipe'] })
   const pending = new Map<number, { resolve: (v: any) => void; reject: (e: Error) => void }>()
+  let stderr = ''
+  child.stderr.on('data', (data: Buffer) => (stderr += data))
+  // Un processus qui meurt fait échouer les appels en attente au lieu de les laisser attendre sans fin
+  child.on('exit', (code) => {
+    for (const { reject } of pending.values()) reject(new Error(`the plugin host exited (${code}): ${stderr.trim().split('\n')[0]}`))
+    pending.clear()
+  })
   const host: Host = {
     storage: new Map(),
     requests: [],

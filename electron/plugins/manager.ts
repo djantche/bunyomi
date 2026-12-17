@@ -1,6 +1,7 @@
 // Sources de romans : plugins au format LNReader (licence MIT), chargés depuis un dépôt et exécutés dans un
 // processus séparé (voir host.ts). Cette classe en est le pilote : dépôt, installation, appels.
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { realpathSync } from 'node:fs'
 import { createInterface } from 'node:readline'
 import type { AppError } from '../../shared/types'
 import { t } from '../../shared/i18n.ts'
@@ -218,8 +219,10 @@ export class Plugins {
 
   private start(): ChildProcessWithoutNullStreams {
     if (this.child) return this.child
-    const { hostFile, execPath } = this.options
-    // Le modèle de permissions de Node : le processus ne lit que son propre fichier, ne lance rien
+    const { execPath } = this.options
+    // Le modèle de permissions de Node : le processus ne lit que son propre fichier, ne lance rien.
+    // Il compare les chemins réels : par un lien symbolique, il ne pourrait pas lire son propre fichier
+    const hostFile = realpathSync(this.options.hostFile)
     const child = spawn(execPath, ['--permission', `--allow-fs-read=${hostFile}`, hostFile], {
       env: { ELECTRON_RUN_AS_NODE: '1', PATH: process.env.PATH ?? '', NODE_ENV: 'production' },
     })
