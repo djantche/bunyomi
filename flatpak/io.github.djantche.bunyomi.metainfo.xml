@@ -14,22 +14,21 @@
 
   <description>
     <p>
-      Bunyomi is a free reader for manga and light novels. It started as the desktop version of the Kotatsu-Redo Android app
-      and is an independent project, not affiliated with the Kotatsu-Redo team.
+      Bunyomi is a free, open source reader for manga and light novels, in a single library and a single reader.
     </p>
     <ul>
       <li>Read manga, manhwa and webtoons online from 900+ sources</li>
       <li>Read your own CBZ, CBR and ZIP files and image folders</li>
-      <li>Read light novels from LNReader plugins, with notes, a dictionary and chapter translation</li>
-      <li>Download chapters to read offline</li>
+      <li>Read light novels from 390+ sources, and your own EPUB and PDF books, with notes, a dictionary and chapter translation</li>
+      <li>Translate manga pages with Gemini, Claude, OpenAI or a compatible service</li>
+      <li>Download manga and novel chapters to read offline</li>
       <li>A reader made for keyboard and mouse, with single page, double page, right-to-left and webtoon modes</li>
       <li>Library with favourites, history and new chapter notifications</li>
-      <li>AniList and MyAnimeList tracking</li>
-      <li>Import of your Kotatsu backup from Android</li>
+      <li>AniList, MyAnimeList and MangaBaka tracking</li>
+      <li>Import of an Android backup</li>
     </ul>
     <p xml:lang="fr">
-      Bunyomi est un lecteur gratuit de mangas et de light novels. Il est né comme version pour ordinateur de l’application Android Kotatsu-Redo
-      et reste un projet indépendant, sans lien avec l’équipe de Kotatsu-Redo.
+      Bunyomi est un lecteur gratuit et open source de mangas et de light novels, dans une seule bibliothèque et un seul lecteur.
     </p>
   </description>
 
@@ -45,12 +44,20 @@
       <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/library.png</image>
     </screenshot>
     <screenshot>
-      <caption>A manga page, in the dark theme</caption>
+      <caption>A manga page, with its chapters</caption>
       <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/manga.png</image>
     </screenshot>
     <screenshot>
       <caption>The reader in double page</caption>
       <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/reader.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The novel library</caption>
+      <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/novels.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The novel reader, with its four themes</caption>
+      <image>https://raw.githubusercontent.com/djantche/bunyomi/main/docs/screenshots/novel-reader.png</image>
     </screenshot>
   </screenshots>
 
